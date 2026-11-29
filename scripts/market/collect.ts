@@ -48,6 +48,9 @@ type Group = (typeof universeFile.groups)[number];
 const GROUPS: Group[] = universeFile.groups;
 
 const SLOT_MS = 15 * 60 * 1000;
+/** 음원 차트 점수를 평균 내는 구간과 최대 보관 개수 */
+const CHART_WINDOW_MS = 24 * 60 * 60 * 1000;
+const CHART_SNAPSHOTS = 26;
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 const KST_OFFSET_MS = 9 * HOUR_MS;
@@ -109,6 +112,8 @@ type State = {
   /** 브랜드·활동·조정 점수에 잡힌 최근 기사 예시 */
   examples?: Record<string, Record<ExampleFlag, NewsHeadline[]>>;
   chart: { at: number; entries: ChartEntry[]; pointsById: Record<string, number>; source?: 'melon' | 'bugs' } | null;
+  /** 최근 24시간 차트 스냅샷(음원 점수를 평균 내 야간 톱니를 없앤다) */
+  chartRecent?: Array<{ at: number; points: Record<string, number> }>;
   lastfm: {
     date: string;
     byId: Record<string, { listeners: number; playcount: number; name: string } | null>;
@@ -204,7 +209,13 @@ const CONTEXT_WORDS = [
 // 2026-11-12 사용자 요청으로 판단 기준을 넓혔다(패션·뷰티·굿즈, 공연·방송 출연, 부상·불참 등).
 const BRAND_WORDS = ['광고', '모델', '앰배서더', '엠버서더', '홍보대사', '뮤즈', '협업', '컬래버', '콜라보', '화보', '캠페인', '브랜드', '패션', '뷰티', '코스메틱', '화장품', '착용', '룩북', '굿즈', '팝업', '한정판', '에디션', '제휴', '파트너십', '포토월', '론칭', '런칭'];
 const COMEBACK_WORDS = ['컴백', '티저', '신곡', '발매', '쇼케이스', '음악방송', '음방', '1위', '트랙리스트', '뮤직비디오', '타이틀곡', '미니앨범', '정규', '선공개', '월드투어', '콘서트', '팬미팅', '공연', '무대', '출연', '방송', '예능', '라디오', '축제', '페스티벌', '팬사인회', '팬콘', '투어', '시상식', '라이브', '녹화', '촬영', '앨범', '음원', '싱글', '리패키지', 'OST'];
-const RISK_WORDS = ['논란', '사과문', '사과', '의혹', '소송', '분쟁', '탈퇴', '해체', '불화', '갈등', '고소', '폭로', '학폭', '열애설', '계약 해지', '계약해지', '하차', '비판', '물의', '음주', '악플', '사생활', '활동 중단', '활동중단', '부상', '불참', '취소', '휴식기', '건강 문제', '입대', '루머', '표절', '조작', '사재기', '갑질', '결별'];
+// 조정 신호 키워드(2026-11-29 QA에서 정리).
+// 뺀 것: '부상'(외조부상·"신예로 부상"까지 잡혔다 — 샤이니 민호 철인3종 기사가 부정으로 분류됐다),
+//        '폭로'(예능 토크: 소녀시대 '전참시' 숙소 폭로전), '비판'(칼럼 인용구), '사생활'(너무 넓다).
+// 넣은 것: 실제 악재인데 빠져 있던 혐의·고발·폭행·마약·도박·횡령·실형.
+const RISK_WORDS = ['논란', '사과문', '사과', '의혹', '소송', '분쟁', '탈퇴', '해체', '불화', '갈등', '고소', '고발', '혐의', '폭행', '마약', '도박', '횡령', '실형', '학폭', '열애설', '계약 해지', '계약해지', '하차', '물의', '음주', '악플', '활동 중단', '활동중단', '불참', '취소', '휴식기', '건강 문제', '입대', '루머', '표절', '조작', '사재기', '갑질', '결별'];
+/** 제목에 이 말이 있으면 부정으로 세지 않는다(혐의가 풀린 기사). */
+const RISK_CLEARED = ['무혐의', '불기소', '사실무근'];
 
 /** 기사에 처음 걸린 키워드(더보기에서 '왜 잡혔는지' 보여주는 용도) */
 function firstWord(text: string, words: readonly string[]): string | undefined {
@@ -383,14 +394,17 @@ async function collectGroupNews(
   for (const entry of relevant) {
     const brand = containsAny(entry.text, BRAND_WORDS);
     const comeback = containsAny(entry.text, COMEBACK_WORDS);
-    const risk = containsAny(entry.text, RISK_WORDS);
+    // 조정은 유일하게 점수를 깎는 변수라 오탐 비용이 크다. 그래서 설명문은 보지 않고 제목만 본다.
+    // 2026-11-29: 설명문까지 보면 'JYP 3분기 영업익 18% 증가' 같은 호재 기사가 본문의 '입대' 때문에 부정으로 잡혔다.
+    const risk =
+      containsAny(entry.item.title, RISK_WORDS) && !containsAny(entry.item.title, RISK_CLEARED);
     if (!brand && !comeback && !risk) continue;
     // 예시는 제목에 그룹명이 있는 기사만(무슨 기사가 점수를 움직였는지 보여주는 용도)
     if (entry.titleMatch) {
       const headline = { title: entry.item.title, url: entry.item.originallink || entry.item.link, publishedAt: entry.time };
       if (brand && examples.b.length < 8) examples.b.push({ ...headline, keyword: firstWord(entry.text, BRAND_WORDS) });
       if (comeback && examples.c.length < 8) examples.c.push({ ...headline, keyword: firstWord(entry.text, COMEBACK_WORDS) });
-      if (risk && examples.r.length < 8) examples.r.push({ ...headline, keyword: firstWord(entry.text, RISK_WORDS) });
+      if (risk && examples.r.length < 8) examples.r.push({ ...headline, keyword: firstWord(entry.item.title, RISK_WORDS) });
     }
     tagged.push({
       h: hashLink(entry.item.originallink || entry.item.link),
@@ -593,6 +607,7 @@ async function refreshChart(): Promise<void> {
 
     const { entries, pointsById } = chartEntries(rows);
     state.chart = { at: NOW, entries, pointsById, source: 'melon' };
+    rememberChart(pointsById);
     // 그날의 마지막 차트를 남겨 두고 1주 전과 곡 변화를 비교한다.
     const today = kstDateString(NOW);
     const tracks: Record<string, Array<[number, string]>> = {};
@@ -953,6 +968,27 @@ function listenersOf(id: string): number | null {
  * 최근 days일 동안 flag가 붙은 기사 수(at 시점 기준).
  * 그 기간을 다 덮는 기사 기록이 없으면(기사가 너무 많은 그룹) 덮은 기간의 하루 평균으로 늘려 추정한다.
  */
+/** 최근 24시간 차트 스냅샷을 남긴다(한 시간에 한 번 들어온다). */
+function rememberChart(points: Record<string, number>): void {
+  const kept = (state.chartRecent ?? []).filter((snap) => NOW - snap.at < CHART_WINDOW_MS);
+  kept.push({ at: NOW, points });
+  state.chartRecent = kept.slice(-CHART_SNAPSHOTS);
+}
+
+/**
+ * 음원에 쓰는 차트 점수: 최근 24시간 스냅샷의 평균.
+ * 2026-11-29 QA: 멜론 TOP100 구성이 새벽에 크게 바뀌어 한 시간 만에 음원이 20점씩 튀었고
+ * (TXT −20.7, BTS −16.8), 모멘텀이 그 움직임을 3배로 키워 지수가 매일 밤 −1.5% 빠졌다가 아침에 돌아왔다.
+ * 뉴스를 24시간 → 7일 평균으로 바꾼 것과 같은 이유다.
+ */
+function chartPointsOf(id: string): number {
+  const snaps = state.chartRecent ?? [];
+  const live = state.chart?.pointsById[id] ?? 0;
+  if (snaps.length < 2) return live;
+  const total = snaps.reduce((sum, snap) => sum + (snap.points[id] ?? 0), 0);
+  return total / snaps.length;
+}
+
 function countTagged(id: string, flag: 'b' | 'c' | 'r', days: number, at = NOW): number {
   const from = state.coverageFrom?.[id];
   let day = kstDay(at);
@@ -1054,7 +1090,7 @@ function computeRaw(): Record<string, RawScores> {
     const comebackMonth = countTagged(group.id, 'c', SHORT_DAYS);
     const brandMonth = countTagged(group.id, 'b', SHORT_DAYS);
     const raw: RawScores = {
-      musicAlbum: musicScore(state.chart?.pointsById[group.id] ?? 0, playcountOf(group.id), viewsOf(group.id)),
+      musicAlbum: musicScore(chartPointsOf(group.id), playcountOf(group.id), viewsOf(group.id)),
       newsIssue: newsScore(
         newsWeekCount(group.id),
         newsMonth,

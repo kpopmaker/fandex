@@ -17,6 +17,7 @@ import { explainVariable, type Metrics, type VariableDetail } from './explain';
 import { compactToTime, dayNumberToTime, loadMusicHistory } from './musicHistory';
 import type { MusicHistoryFile } from './musicHistoryFile';
 import { positiveWeight, scoreFromRaw, priceFromScore, unpackRaw } from './formula';
+import { buildChartStory, type ChartStory } from './chartStory';
 import { DAY_MS, PERIODS } from './time';
 import type { PeriodId, RawVariablePoints, SeriesPoint, VariableSeriesPoint } from './types';
 import { ENABLED_VARIABLES, type VariableId } from './variables';
@@ -131,6 +132,10 @@ function seriesByPeriod<T>(build: (period: PeriodId) => T[]) {
   return Object.fromEntries(PERIODS.map((period) => [period.id, build(period.id)])) as Record<PeriodId, T[]>;
 }
 
+function byPeriod<T>(build: (period: PeriodId) => T) {
+  return Object.fromEntries(PERIODS.map((period) => [period.id, build(period.id)])) as Record<PeriodId, T>;
+}
+
 // ─────────────────────────── 홈 ───────────────────────────
 
 export type NewsItem = {
@@ -236,6 +241,8 @@ export type ArtistDetailModel = {
   priceSeries: Record<PeriodId, SeriesPoint[]>;
   variableSeries: Record<PeriodId, VariableSeriesPoint[]>;
   breakdown: VariableBreakdown[];
+  /** 기간마다 "이 차트가 왜 이렇게 나왔는지" */
+  chartStory: Record<PeriodId, ChartStory | null>;
   headlines: NewsHeadline[];
   chartTracks: { rank: number; title: string }[];
   /** 데뷔 시각(차트는 이때부터) */
@@ -395,12 +402,25 @@ export async function getArtistDetailModel(artistId: string): Promise<ArtistDeta
     };
   });
 
+  const priceByPeriod = seriesByPeriod((period) => sinceDebut(artist.id, priceSeries(dataset, artist.id, period)));
+  const variableByPeriod = seriesByPeriod((period) => sinceDebut(artist.id, variableSeries(dataset, artist.id, period)));
+
   return {
     meta: meta(dataset),
     quote,
     totalArtists: quotes.length,
-    priceSeries: seriesByPeriod((period) => sinceDebut(artist.id, priceSeries(dataset, artist.id, period))),
-    variableSeries: seriesByPeriod((period) => sinceDebut(artist.id, variableSeries(dataset, artist.id, period))),
+    priceSeries: priceByPeriod,
+    variableSeries: variableByPeriod,
+    chartStory: byPeriod((period) =>
+      buildChartStory({
+        periodLabel: PERIODS.find((item) => item.id === period)?.label ?? period,
+        points: priceByPeriod[period],
+        variables: variableByPeriod[period],
+        group,
+        chartTracks,
+        hasBackfill: weekAgoUsable?.b === 1,
+      }),
+    ),
     breakdown,
     headlines: group.headlines,
     chartTracks,

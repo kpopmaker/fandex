@@ -47,6 +47,7 @@ export default function ArtistDetailView({ model }: { model: ArtistDetailModel }
   const [expanded, setExpanded] = useState<VariableId | null>(null);
 
   const points = model.priceSeries[period];
+  const story = model.chartStory[period];
   const first = points[0];
   const last = points[points.length - 1];
   const start = first?.value ?? quote.price;
@@ -120,12 +121,32 @@ export default function ArtistDetailView({ model }: { model: ArtistDetailModel }
           <PriceChart points={points} height={340} />
         </div>
 
+        {story ? (
+          <div className="mt-5 rounded-xl border border-fx-line bg-fx-raised px-5 py-4">
+            <h3 className="text-[13px] font-bold text-fx-sub">이 차트를 만든 것</h3>
+            <p className="mt-2 text-[15px] font-semibold leading-relaxed text-fx-ink">{story.lead}</p>
+            {story.reasons.length ? (
+              <ul className="mt-3 space-y-1.5">
+                {story.reasons.map((reason) => (
+                  <li key={reason} className="flex gap-2 text-[14px] leading-relaxed text-fx-sub">
+                    <span aria-hidden className="text-fx-faint">·</span>
+                    <span>{reason}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {story.notes.length ? (
+              <p className="mt-3 text-[13px] leading-relaxed text-fx-faint">{story.notes.join(' ')}</p>
+            ) : null}
+          </div>
+        ) : null}
+
         <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-fx-line bg-fx-line sm:grid-cols-4">
           {[
             { label: '차트 구간 최고', value: formatPrice(high) },
             { label: '차트 구간 최저', value: formatPrice(low) },
             { label: 'FANDEX 점수', value: formatPoint(quote.score) },
-            { label: '팬캡', value: Math.round(quote.fanCap).toLocaleString('ko-KR') },
+            { label: '팬캡 (가격 × 팬덤 10만명)', value: Math.round(quote.fanCap).toLocaleString('ko-KR') },
           ].map((item) => (
             <div key={item.label} className="bg-fx-surface px-4 py-3">
               <dt className="text-xs text-fx-sub">{item.label}</dt>
