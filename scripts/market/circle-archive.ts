@@ -79,9 +79,53 @@ async function curl(args: string[]): Promise<string> {
   return stdout;
 }
 
-/** 차트 화면의 날짜 드롭다운에서 주차↔시작일 표를 읽는다(2009년까지 들어 있다). */
+const DAY = 86_400_000;
+
+function iso(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+/**
+ * 써클 주차 규칙(아카이브 160주 전부에서 확인, 2026-11-29):
+ * 한 주는 일요일에 시작하고, 그 주의 토요일이 속한 해의 1주차부터 센다.
+ * 그래서 Y년 1주차는 Y-1년 12월 26일 이후 첫 일요일이다(2024→2023-12-31, 2025→2024-12-29, 2026→2025-12-28).
+ */
+function weekOneStart(year: number): Date {
+  const date = new Date(Date.UTC(year - 1, 11, 26));
+  date.setUTCDate(date.getUTCDate() + ((7 - date.getUTCDay()) % 7));
+  return date;
+}
+
+/** 지난 주부터 거슬러 올라가며 주차 목록을 만든다(차트 화면을 못 읽어도 쓸 수 있게). */
+function generateWeekList(count: number): Array<{ key: string; start: string }> {
+  const today = new Date();
+  // 이번 주 일요일
+  const cursor = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
+  cursor.setUTCDate(cursor.getUTCDate() - cursor.getUTCDay());
+  const weeks: Array<{ key: string; start: string }> = [];
+  for (let step = 0; step < count; step += 1) {
+    const start = new Date(cursor.getTime() - step * 7 * DAY);
+    // 그 주의 토요일이 속한 해가 그 주의 해다
+    const year = new Date(start.getTime() + 6 * DAY).getUTCFullYear();
+    const week = Math.round((start.getTime() - weekOneStart(year).getTime()) / (7 * DAY)) + 1;
+    if (week < 1) continue;
+    weeks.push({ key: `${year}${String(week).padStart(2, '0')}`, start: iso(start) });
+  }
+  return weeks;
+}
+
+/**
+ * 주차↔시작일 표. 예전에는 차트 화면의 날짜 드롭다운에서 읽었는데,
+ * 2026-11-29 써클이 화면을 바꾸면서 드롭다운이 사라졌다(option 0개, API는 그대로).
+ * 그래서 화면을 먼저 보고, 못 읽으면 규칙으로 만든다.
+ */
 async function fetchWeekList(): Promise<Array<{ key: string; start: string }>> {
-  const html = await curl(['-H', 'Accept-Language: ko-KR,ko;q=0.9', CHART_PAGE]);
+  let html = '';
+  try {
+    html = await curl(['-H', 'Accept-Language: ko-KR,ko;q=0.9', CHART_PAGE]);
+  } catch {
+    html = '';
+  }
   const options = [...html.matchAll(/<option value="(\d{6})"[^>]*>([^<]+)<\/option>/g)];
   // 같은 목록이 PC용·모바일용으로 두 번 들어 있어서 겹치는 주를 걸러낸다
   // (안 거르면 ARCHIVE_WEEKS의 절반만 모인다 — 2026-11-21).
@@ -91,6 +135,7 @@ async function fetchWeekList(): Promise<Array<{ key: string; start: string }>> {
     const start = /(\d{4})\.(\d{2})\.(\d{2})\s*~/.exec(label);
     if (start && !byKey.has(key)) byKey.set(key, `${start[1]}-${start[2]}-${start[3]}`);
   }
+  if (!byKey.size) return generateWeekList(ARCHIVE_WEEKS + 4);
   // 최신 주가 앞에 오도록
   return [...byKey].map(([key, start]) => ({ key, start })).sort((a, b) => (a.key < b.key ? 1 : -1));
 }
@@ -173,10 +218,16 @@ async function collect(weekList: Array<{ key: string; start: string }>) {
               entry.sales,
             );
           }
-          archive.weeks[week.key] = packed;
-          archive.weekStart[week.key] = week.start;
-          if (packed.length) fetched += 1;
-          else empty += 1;
+          const endedDaysAgo = (Date.now() - (Date.parse(`${week.start}T00:00:00Z`) + 6 * DAY)) / DAY;
+          if (!packed.length && endedDaysAgo < 10) {
+            // 아직 안 나온 주다. 빈 주로 굳히면 다시 받지 않으니 다음 실행에 맡긴다.
+            empty += 1;
+          } else {
+            archive.weeks[week.key] = packed;
+            archive.weekStart[week.key] = week.start;
+            if (packed.length) fetched += 1;
+            else empty += 1;
+          }
           delete archive.failed[week.key];
         } catch (error) {
           archive.failed[week.key] = (error as Error).message;

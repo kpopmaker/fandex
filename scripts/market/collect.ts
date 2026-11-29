@@ -859,7 +859,15 @@ async function loadAlbumReleases(): Promise<void> {
       if (list.length) byId.set(id, list);
     }
     albumReleases = byId;
-    report.sources.circle = { status: 'ok', detail: `${byId.size}팀 / ${file.weekCount}주 (${file.from}~${file.to})` };
+    // 아카이브가 멈춰도 수집은 그대로 성공해 보여서 3주 동안 새 앨범이 0건인 걸 못 봤다(2026-11-29 QA).
+    const newest = file.to ? Date.parse(`${file.to}T00:00:00+09:00`) : 0;
+    const staleDays = newest ? Math.floor((NOW - newest) / DAY_MS) - 6 : 999;
+    report.sources.circle = {
+      status: staleDays > 14 ? 'partial' : 'ok',
+      detail: `${byId.size}팀 / ${file.weekCount}주 (${file.from}~${file.to})`,
+      staleDays,
+    };
+    if (staleDays > 14) report.notes.push(`circle archive stale: 마지막 주가 ${staleDays}일 전이에요`);
   } catch (error) {
     albumReleases = null;
     report.sources.circle = { status: 'skipped', detail: (error as Error).message.slice(0, 120) };
