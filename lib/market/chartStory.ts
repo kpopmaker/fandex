@@ -58,16 +58,17 @@ function causeOf(id: VariableId, up: boolean, group: LatestGroup, tracks: { rank
         : `${quote(album.title)} 발매가 ${album.days}일 지나 앨범 효과가 옅어졌어요`;
     }
     case 'newsIssue': {
+      // 늘어난 이유는 지금 올라온 이슈로 설명되지만, 줄어든 이유는 '지금 기사'로 설명할 수 없다.
       const story = group.stories?.[0];
-      if (story) return `${quote(story.title, 28)} 같은 소식으로 기사량이 ${up ? '늘었어요' : '줄었어요'}`;
-      return `관련 기사량이 ${up ? '늘었어요' : '줄었어요'}`;
+      if (up && story) return `${quote(story.title, 28)} 같은 소식이 돌며 기사량이 늘었어요`;
+      return up ? '관련 기사량이 늘었어요' : '관련 기사량이 줄어 조용해졌어요';
     }
     case 'snsFandom':
       return up ? '청취자·구독자가 늘었어요' : '청취자·구독자 수가 줄었어요';
     case 'riskAdjustment': {
       const article = group.examples?.risk?.[0];
-      if (article) return `${quote(article.title, 28)} 같은 기사가 ${up ? '늘어 점수를 깎았어요' : '줄어 깎이는 폭이 작아졌어요'}`;
-      return up ? '부정 키워드 기사 비율이 올랐어요' : '부정 키워드 기사 비율이 내렸어요';
+      if (up && article) return `${quote(article.title, 28)} 같은 기사가 늘어 점수를 깎았어요`;
+      return up ? '부정 키워드 기사 비율이 올랐어요' : '부정 키워드 기사 비율이 내려 깎이는 폭이 작아졌어요';
     }
     case 'growthMomentum':
       return `다른 변수들이 7일 전보다 ${up ? '올라' : '내려'} 모멘텀이 같이 움직였어요`;
@@ -123,9 +124,9 @@ export function buildChartStory(input: {
       const up = item.delta > 0;
       const cause = causeOf(item.id, up, group, chartTracks);
       reasons.push(
-        `${variable.label} ${signedPoint(item.delta)}${cause ? ` — ${cause}` : ''}. 가격으로는 약 ${
-          item.effect > 0 ? '+' : '−'
-        }${price(Math.abs(item.effect))}예요.`,
+        `${variable.label} ${signedPoint(item.delta)}${cause ? ` — ${cause}` : ''}. 가격을 약 ${price(
+          Math.abs(item.effect),
+        )} ${item.effect > 0 ? '올렸어요' : '내렸어요'}.`,
       );
     }
     if (!moved.length) {
