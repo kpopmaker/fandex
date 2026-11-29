@@ -6,17 +6,26 @@ jobs:
   check:
     runs-on: ubuntu-24.04
     steps:
-      - name: Is Melon reachable from a runner?
+      - name: What does circlechart return now?
         run: |
-          for u in https://www.melon.com/chart/index.htm https://www.melon.com/; do
-            out=$(curl -sL -o m.html -w "%{http_code} %{time_total}s %{size_download}B" --max-time 40 \
-              -A 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36' \
-              -H 'Accept-Language: ko-KR,ko;q=0.9' "$u" || echo "curl-exit-$?")
-            echo "::notice title=melon $u::$out"
+          UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36'
+          for mode in "plain" "follow"; do
+            if [ "$mode" = "follow" ]; then F="-L"; else F=""; fi
+            code=$(curl -sS $F -o c.html -w '%{http_code}|%{url_effective}|%{size_download}' --max-time 60 -A "$UA" \
+              -H 'Accept-Language: ko-KR,ko;q=0.9' https://circlechart.kr/page_chart/album.circle || echo "exit-$?")
+            opts=$(grep -o '<option value="[0-9]\{6\}"' c.html | wc -l)
+            echo "::notice title=album.circle $mode::$code options=$opts"
+            head -c 200 c.html | tr -d '\n' | sed 's/::/__/g' > h.txt
+            echo "::notice title=head $mode::$(cat h.txt)"
           done
-      - name: Is the site serving?
+      - name: Does the API still answer?
         run: |
-          out=$(curl -sL -o s.html -w "%{http_code} %{time_total}s %{size_download}B" --max-time 90 https://fandex-product-self-host-v1.onrender.com || echo "curl-exit-$?")
-          title=$(grep -o '<title>[^<]*' s.html | head -1 | sed 's/<title>//')
-          err=$(grep -o -i 'MarketDataUnavailable\|지금 데이터를[^<]*\|Application error' s.html | head -1)
-          echo "::notice title=site::$out title=[$title] err=[$err]"
+          UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36'
+          out=$(curl -sS -o a.json -w '%{http_code}|%{size_download}' --max-time 60 -A "$UA" \
+            -H 'Referer: https://circlechart.kr/page_chart/album.circle' -H 'X-Requested-With: XMLHttpRequest' \
+            --data-urlencode 'nationGbn=T' --data-urlencode 'termGbn=week' --data-urlencode 'hitYear=2026' \
+            --data-urlencode 'targetTime=47' --data-urlencode 'yearTime=3' \
+            --data-urlencode 'curUrl=circlechart.kr/page_chart/album.circle?' \
+            https://circlechart.kr/data/api/chart/album || echo "exit-$?")
+          rows=$(grep -o 'ALBUM_NAME' a.json | wc -l)
+          echo "::notice title=api week47::$out rows=$rows"
