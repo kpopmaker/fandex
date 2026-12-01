@@ -38,7 +38,7 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p shots
-          npx eslint app/page.tsx app/layout.tsx app/ranking app/artists/page.tsx "app/artists/[artistId]/page.tsx" app/compare/page.tsx app/methodology app/components/market lib/market scripts/market 2>&1 | tee shots/lint.log
+          npx eslint app lib scripts 2>&1 | tee shots/lint.log
 
       - name: Typecheck
         id: typecheck
