@@ -4,7 +4,7 @@ import evidenceRefs from '../../docs/research/sns-fandom-youtube-audit-evidence-
 import { SnsFandomYoutubeAnalyticsReportingSurfaceView } from '../components/SnsFandomYoutubeAnalyticsReportingSurface';
 import {
   evaluateSnsFandomYoutubeAnalyticsReportingSurface,
-} from '../../lib/product/presentation/snsFandomYoutubeAnalyticsReportingSurface';
+} from '../../lib/youtubeAudit';
 
 export const metadata: Metadata = {
   title: 'YouTube Analytics Evidence | FANDEX',

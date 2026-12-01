@@ -1,6 +1,6 @@
 import type {
   SnsFandomYoutubeAnalyticsReportingSurface,
-} from '../../lib/product/presentation/snsFandomYoutubeAnalyticsReportingSurface';
+} from '../../lib/youtubeAudit';
 
 export function SnsFandomYoutubeAnalyticsReportingSurfaceView({
   surface,

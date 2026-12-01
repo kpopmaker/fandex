@@ -47,6 +47,18 @@ K-pop 아이돌 그룹을 주식처럼 보여주는 플랫폼. 7개 변수로 �
 - 한국 증시 관례: 상승 빨강(`fx-up`), 하락 파랑(`fx-down`). 색은 `globals.css`의 `--fx-*` 토큰만 쓴다.
 - 글꼴 Pretendard, 숫자는 `fx-num`(고정폭 숫자).
 
+## 저장소 구성 (2026-12-02 정리)
+예전 구조(승인 게이트·attestation·Vercel 블롭 수집·product/intelligence 레이어)를 전부 지웠다. **1,534개 → 84개 파일.**
+남은 것만 쓴다:
+- `app/` — 라우트 9개뿐: `/`(홈), `/ranking`, `/artists`, `/artists/[id]`, `/compare`, `/privacy`, `/terms`, `/youtube-analytics-evidence`, `/api/health`. 화면은 `app/components/market/*`.
+- `lib/market/` — 계산·조회의 전부(formula·variables·queries·engine·dataset·explain·chartStory·charts·artists·time·types·dataFiles·musicHistory·albumHistoryFile). `lib/youtubeAudit.ts`는 Google 심사용 증거 페이지 전용.
+- `scripts/market/` — collect.ts(수집기), music-archive.ts, circle-archive.ts, resolve-youtube.ts, build-universe.mts, charts.ts.
+- `data/market/` — universe.json, youtube-channels.json. `app/data/v4/artistUniverse.ts`는 build-universe.mts의 원본이라 남겨 뒀다.
+- `.github/workflows/` — **8개만 남겼다**: market-collect, naver-news-blob-only-recurring-production-v1(Render :17 크론), music-archive, circle-archive, youtube-resolve, deploy, preview-check, execute-sns-fandom-youtube-v2-render-trigger-v1.
+- `execute-sns-fandom-youtube-v2-render-trigger-v1.yml`은 **Render :07 크론이 이름으로 부르고 있어서 파일만 남긴 빈 껍데기**다(내용은 안내 한 줄). 크론이 부르는 워크플로가 없으면 매번 실패로 쌓인다. Render 대시보드에서 7분 크론을 지운 뒤 이 파일도 지우면 된다.
+- 테스트(354개)·docs(139개)·scripts/source-sandbox(150개)는 전부 지웠다. 지금 테스트는 없고, 검증은 preview-check의 lint·typecheck·build·스크린샷으로 한다.
+- package.json 스크립트도 11개로 줄였다. **의존성은 손대지 않았다** — `npm ci`는 package-lock.json과 어긋나면 실패하는데 이 환경에서 npm을 돌릴 수 없어 lock을 다시 만들 수 없다. `pg`·`@types/pg`·`@vercel/blob`·`@vercel/functions`는 더 이상 쓰지 않으니, npm을 돌릴 수 있을 때 lock과 함께 지우면 된다.
+
 ## 작업 방식
 - 바이브코딩: 작게 고치고, 화면으로 확인하고, main에 바로 커밋·푸시한다. 예전의 승인 게이트·attestation 머지 절차는 쓰지 않는다.
 - 화면 변경은 `work/*` 브랜치에 먼저 올리면 preview-check가 lint·typecheck·build·스크린샷을 돌리고 결과를 `preview-shots` 브랜치에 남긴다. 통과하면 main으로 fast-forward.

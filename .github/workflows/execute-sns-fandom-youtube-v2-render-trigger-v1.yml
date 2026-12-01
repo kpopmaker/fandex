@@ -1,151 +1,37 @@
 name: Execute snsFandom YouTube v2 Render-triggered measurement v1
 
+# 2026-12-02에 정리된 예전 측정이에요. 하는 일은 없습니다.
+#
+# Render의 7분 크론이 아직 이 파일을 이름으로 부르고 있어서 파일과 입력값은 그대로 둬요.
+# (크론이 부르는 워크플로가 없어지면 매번 실패로 쌓여요.)
+# 실제 유튜브 구독자 수집은 수집기(scripts/market/collect.ts)가 하루 1번 하고,
+# 공식 채널 확인은 youtube-resolve.yml이 해요. 이 워크플로는 둘 다와 상관이 없어요.
+#
+# 지우려면 먼저 Render 대시보드에서 7분 크론을 삭제한 다음 이 파일을 지우면 돼요.
+
 on:
   workflow_dispatch:
     inputs:
       execution_approval:
-        description: Exact approval token for snsFandom v2 cutover execution
-        required: true
+        description: (쓰지 않아요) 예전 승인 토큰
+        required: false
         type: string
       authorized_revision_sha:
-        description: Exact authorized runtime revision SHA
-        required: true
+        description: (쓰지 않아요) 예전 리비전 SHA
+        required: false
         type: string
       cutover_approval_evidence_ref:
-        description: Durable #509 owner approval evidence ref
-        required: true
+        description: (쓰지 않아요) 예전 승인 근거 ref
+        required: false
         type: string
 
 permissions:
   contents: read
-  issues: read
-
-concurrency:
-  group: fandex-sns-fandom-youtube-recurring-measurement-v2
-  cancel-in-progress: false
 
 jobs:
-  measure:
-    if: >-
-      github.repository == 'kpopmaker/fandex' &&
-      github.ref == 'refs/heads/main' &&
-      github.run_attempt == 1 &&
-      inputs.execution_approval == 'approved-render-sns-fandom-v2-cutover-v1'
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    env:
-      FANDEX_SNS_FANDOM_RECURRING_V2_EXECUTION_APPROVAL: approved-sns-fandom-v2-rebaseline-provider-scheduler-cutover-v1
-      FANDEX_SNS_FANDOM_RECURRING_V2_CUTOVER_EVIDENCE_REF: ${{ inputs.cutover_approval_evidence_ref }}
-      FANDEX_SNS_FANDOM_RECURRING_V2_AUTHORIZED_REVISION_SHA: ${{ inputs.authorized_revision_sha }}
-      FANDEX_SNS_FANDOM_YOUTUBE_API_KEY: ${{ secrets.FANDEX_SNS_FANDOM_YOUTUBE_API_KEY }}
-      BLOB_READ_WRITE_TOKEN: ${{ secrets.FANDEX_NAVER_EVIDENCE_BLOB_READ_WRITE_TOKEN }}
-
+  retired:
+    runs-on: ubuntu-24.04
     steps:
-      - name: Guard exact cutover inputs
-        shell: bash
+      - name: Say that this measurement is retired
         run: |
-          set -euo pipefail
-          [[ "$FANDEX_SNS_FANDOM_RECURRING_V2_AUTHORIZED_REVISION_SHA" =~ ^[0-9a-f]{40}$ ]]
-          [[ "$FANDEX_SNS_FANDOM_RECURRING_V2_CUTOVER_EVIDENCE_REF" =~ ^github-issue://kpopmaker/fandex/issues/509#issuecomment-[1-9][0-9]*$ ]]
-
-      - name: Checkout exact authorized v2 runtime revision
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.authorized_revision_sha }}
-          persist-credentials: false
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - run: npm ci
-
-      - name: Guard v2 activation readiness
-        shell: bash
-        run: |
-          set -euo pipefail
-          node <<'NODE'
-          const fs = require('node:fs');
-          const p =
-            'docs/research/sns-fandom-youtube-v2-cutover-runtime-readiness-v1.json';
-          const value = JSON.parse(fs.readFileSync(p, 'utf8'));
-          const guards = value.cutoverGuards ?? {};
-          if (
-            value.version !== 'sns_fandom_youtube_v2_cutover_runtime_readiness_v1'
-            || value.state !== 'activation-ready-owner-approval-required'
-            || guards.exactAuthorizedRevisionRequired !== true
-            || guards.durableIssue509ApprovalEvidenceRequired !== true
-            || guards.canonicalRebaselineAuthorized !== false
-            || guards.newGenerationProviderExecutionAuthorized !== false
-            || guards.schedulerCutoverAuthorized !== false
-            || guards.v1FallbackSuppressionBound !== true
-            || guards.ownerApprovalVerificationMode
-              !== 'runtime-github-issue-comment-exact-revision-v1'
-            || guards.cutoverApprovalEvidenceRef !== null
-          ) {
-            console.error('sns_fandom_v2_cutover_readiness_blocked');
-            process.exit(1);
-          }
-          NODE
-
-      - name: Verify durable #509 exact-revision owner approval
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          npx tsx scripts/operations/snsFandomYoutubeV2CutoverApprovalEvidenceVerifierV1.ts
-
-      - name: Guard required secret bindings
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -n "$FANDEX_SNS_FANDOM_YOUTUBE_API_KEY"
-          test -n "$BLOB_READ_WRITE_TOKEN"
-
-      - name: Execute one authorized v2 recurring measurement slot
-        shell: bash
-        run: |
-          set -euo pipefail
-          npx tsx scripts/operations/snsFandomYoutubeRecurringMeasurementRuntimeV2.ts             | tee /tmp/sns-fandom-v2-render-trigger-summary.json
-          node <<'NODE'
-          const fs = require('node:fs');
-          const lines = fs.readFileSync(
-            '/tmp/sns-fandom-v2-render-trigger-summary.json',
-            'utf8',
-          ).trim().split(/\r?\n/).filter(Boolean);
-          const summary = JSON.parse(lines.at(-1) ?? '{}');
-          const completed =
-            summary.state === 'completed'
-            && summary.providerCallsPerformed === true;
-          const noCall =
-            (summary.state === 'already-recorded'
-              || summary.state === 'window-complete')
-            && summary.providerCallsPerformed === false;
-          if (
-            summary.contractVersion
-              !== 'sns-fandom-youtube-recurring-activated-runtime-v2'
-            || (!completed && !noCall)
-            || summary.canonicalWindowPath
-              !== 'sns-fandom/youtube-audit/recurring/v2/canonical-window.json'
-            || summary.providerSubmissionAuthorized !== false
-            || summary.productionCollectionAuthorized !== false
-            || summary.productActivationAuthorized !== false
-          ) {
-            process.exit(1);
-          }
-          NODE
-
-      - name: Safety boundary
-        if: always()
-        run: |
-          echo "generation=v2"
-          echo "ownerApprovalVerification=runtime-github-issue-comment-exact-revision-v1"
-          echo "checkedInOwnerAuthorities=false"
-          echo "historicalV1ReceiptsReinterpreted=false"
-          echo "syntheticBackfillAllowed=false"
-          echo "retrospectiveReceiptSynthesisAllowed=false"
-          echo "providerSubmissionAuthorized=false"
-          echo "productionCollectionAuthorized=false"
-          echo "productActivationAuthorized=false"
+          echo "::notice title=retired::이 측정은 2026-12-02에 정리됐어요. Render의 7분 크론을 지우면 이 파일도 지울 수 있어요."
