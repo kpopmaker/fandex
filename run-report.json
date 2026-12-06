@@ -1,0 +1,66 @@
+{
+ "runAt": 1796517020644,
+ "slotTime": 1796517000000,
+ "sources": {
+  "naver": {
+   "status": "cached",
+   "at": 1796516239511
+  },
+  "youtube": {
+   "status": "cached",
+   "detail": "2026-12-06"
+  },
+  "circle": {
+   "status": "ok",
+   "detail": "165팀 / 162주 (2023-10-22~2026-11-22)",
+   "staleDays": 8
+  },
+  "melon": {
+   "status": "ok",
+   "at": 1796517020644,
+   "attempts": [
+    "node:ok"
+   ],
+   "rows": 100,
+   "matchedRows": 44,
+   "matchedGroups": 25
+  },
+  "lastfm": {
+   "status": "partial",
+   "detail": "2026-12-06",
+   "fetched": 188,
+   "verified": 180,
+   "unverified": [],
+   "failureCount": 188
+  }
+ },
+ "notes": [],
+ "summary": {
+  "groups": 188,
+  "kmi": 993.79,
+  "historyRecent": 196,
+  "historyHourly": 153,
+  "historyDaily": 97,
+  "groupsWithNews": 76,
+  "groupsOnChart": 25,
+  "groupsWithListeners": 180,
+  "groupsWithSubscribers": 173,
+  "topNews": [
+   "twice:57",
+   "rescene:41",
+   "ateez:29",
+   "cortis:22",
+   "aespa:21",
+   "bts:20",
+   "day6:20",
+   "got7:20",
+   "illit:18",
+   "bigbang:18",
+   "hearts2hearts:18",
+   "riize:17",
+   "monstax:17",
+   "tws:16",
+   "girlsgeneration:16"
+  ]
+ }
+}
