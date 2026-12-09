@@ -6,35 +6,27 @@ jobs:
   check:
     runs-on: ubuntu-24.04
     steps:
-      - name: Can the runner reach Last.fm, and does the key work?
+      - name: Last.fm reachability and key
         env:
           KEY: ${{ secrets.LASTFM_API_KEY }}
         run: |
-          if [ -z "$KEY" ]; then echo "::notice title=key::LASTFM_API_KEY 시크릿이 비어 있어요"; else echo "::notice title=key::키 길이 ${#KEY}"; fi
-          # 1) 키 없이 — 연결 자체가 되는지
+          if [ -z "$KEY" ]; then echo "::notice title=key::LASTFM_API_KEY 비어 있음"; else echo "::notice title=key::키 길이 ${#KEY}"; fi
           code=$(curl -sS -o a.json -w '%{http_code}' --max-time 30 \
             'https://ws.audioscrobbler.com/2.0/?method=artist.getinfo&artist=aespa&format=json' || echo "exit-$?")
-          echo "::notice title=no-key::$code $(head -c 150 a.json | tr -d '\n')"
-          # 2) 키로 — 응답에서 키는 절대 출력하지 않는다
+          echo "::notice title=no-key::$code $(head -c 120 a.json | tr -d '\n')"
           code=$(curl -sS -o b.json -w '%{http_code}' --max-time 30 \
             "https://ws.audioscrobbler.com/2.0/?method=artist.getinfo&artist=aespa&api_key=$KEY&format=json&autocorrect=1" || echo "exit-$?")
-          body=$(python3 -c "
-import json,sys
-try:
-    d=json.load(open('b.json'))
-except Exception as e:
-    print('파싱 실패:', str(e)[:80]); raise SystemExit
-if 'error' in d: print('error', d['error'], d.get('message','')[:80])
-else:
-    a=d.get('artist',{}); s=a.get('stats',{})
-    print('ok name=',a.get('name'),'listeners=',s.get('listeners'),'playcount=',s.get('playcount'))
-")
-          echo "::notice title=with-key::$code $body"
-          # 3) autocorrect=0 쪽도 (resolveLastfm이 둘 다 부른다)
+          echo "::notice title=with-key::$code $(python3 -c "
+import json
+try: d=json.load(open('b.json'))
+except Exception as e: print('파싱실패', str(e)[:60]); raise SystemExit
+print('error', d['error'], str(d.get('message'))[:70]) if 'error' in d else print('ok listeners=', d['artist']['stats']['listeners'])
+")"
           code=$(curl -sS -o c.json -w '%{http_code}' --max-time 30 \
             "https://ws.audioscrobbler.com/2.0/?method=artist.getinfo&artist=aespa&api_key=$KEY&format=json&autocorrect=0" || echo "exit-$?")
           echo "::notice title=autocorrect0::$code $(python3 -c "
 import json
-d=json.load(open('c.json'))
-print('error',d['error'],d.get('message','')[:60]) if 'error' in d else print('ok',d['artist']['stats']['listeners'])
+try: d=json.load(open('c.json'))
+except Exception as e: print('파싱실패', str(e)[:60]); raise SystemExit
+print('error', d['error'], str(d.get('message'))[:70]) if 'error' in d else print('ok listeners=', d['artist']['stats']['listeners'])
 ")"
