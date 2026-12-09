@@ -47,8 +47,6 @@ export type MarketMeta = {
   artistCount: number;
   /** 마지막 수집이 1시간 넘게 지났는지 */
   stale: boolean;
-  /** Last.fm 청취자·재생수가 멈춘 날(이틀 넘게 갱신이 없을 때). 없으면 null */
-  lastfmFrozenAt: string | null;
 };
 
 const QUOTE_PERIODS = ['1D', '1W', '1M'] as const;
@@ -122,14 +120,11 @@ function buildQuotes(dataset: MarketDataset): ArtistQuote[] {
 }
 
 function meta(dataset: MarketDataset): MarketMeta {
-  const lastfmDate = dataset.latest.sourceTimes?.lastfm ?? null;
-  const lastfmAge = lastfmDate ? Date.now() - Date.parse(`${lastfmDate}T09:00:00+09:00`) : 0;
   return {
     asOf: dataset.latest.asOf,
     startedAt: dataset.latest.startedAt,
     artistCount: Object.keys(dataset.latest.groups).length,
     stale: Date.now() - dataset.latest.generatedAt > 60 * 60 * 1000,
-    lastfmFrozenAt: lastfmDate && lastfmAge > 2 * 24 * 60 * 60 * 1000 ? lastfmDate : null,
   };
 }
 
@@ -318,14 +313,12 @@ function latestMetrics(group: LatestGroup): Metrics {
     brand30d: group.brand30d,
     comeback30d: group.comeback30d ?? null,
     risk30d: group.risk30d ?? null,
-    listenersK: group.listeners ? Math.round(group.listeners / 1000) : null,
     subscribersK: group.subscribers ? Math.round(group.subscribers / 1000) : null,
     news30d: group.news30d ?? null,
     news90d: group.news90d ?? null,
     brand90d: group.brand90d ?? null,
     comeback90d: group.comeback90d ?? null,
     risk90d: group.risk90d ?? null,
-    playcountK: group.playcount ? Math.round(group.playcount / 1000) : null,
     viewsM: group.views ? Math.round(group.views / 1_000_000) : null,
     albumFirstK: group.album ? Math.round(group.album.first / 1000) : null,
   };
@@ -339,16 +332,11 @@ function compactCount(value: number): string {
 function basisText(id: VariableId, group: LatestGroup, hasMomentumBase: boolean): string {
   switch (id) {
     case 'musicAlbum':
-      return group.chartPoints > 0 ? `차트 점수 ${group.chartPoints}점` : 'TOP100 밖 · 누적 재생·조회';
+      return group.chartPoints > 0 ? `차트 점수 ${group.chartPoints}점` : 'TOP100 밖 · 누적 조회';
     case 'newsIssue':
       return group.news7d === undefined ? `24시간 기사 ${group.news24h}건` : `7일 기사 ${group.news7d}건`;
-    case 'snsFandom': {
-      const parts = [
-        group.listeners ? `청취자 ${compactCount(group.listeners)}` : null,
-        group.subscribers ? `구독자 ${compactCount(group.subscribers)}` : null,
-      ].filter(Boolean);
-      return parts.length ? parts.join(' · ') : '확인된 채널 없음';
-    }
+    case 'snsFandom':
+      return group.subscribers ? `구독자 ${compactCount(group.subscribers)}` : '확인된 채널 없음';
     case 'brandFit':
       return `30일 기사 ${group.brand30d}건`;
     case 'comebackActivity':

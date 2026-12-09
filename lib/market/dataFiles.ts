@@ -1,6 +1,6 @@
 // market-data 브랜치에 저장되는 파일 형식. 수집기와 사이트가 함께 쓴다.
 
-export const MARKET_DATA_VERSION = 'market-data-v1';
+export const MARKET_DATA_VERSION = 'market-data-v2';
 
 export type NewsHeadline = {
   title: string;
@@ -51,15 +51,12 @@ export const METRIC_ORDER = [
   'brand30d',
   'comeback30d',
   'risk30d',
-  'listenersK',
   'subscribersK',
   'news30d',
   'news90d',
   'brand90d',
   'comeback90d',
   'risk90d',
-  /** Last.fm 누적 재생(천 회) */
-  'playcountK',
   /** 유튜브 누적 조회(백만 회) */
   'viewsM',
   /** 써클차트 초동판매량(천 장). 가장 큰 기여를 하는 발매 기준 */
@@ -82,7 +79,6 @@ export type HistoryFile = {
 export type LatestGroup = {
   raw: number[];
   float: number;
-  listeners: number | null;
   subscribers: number | null;
   news24h: number;
   /** 최근 7일 관련 기사 수(뉴스/이슈 점수는 이 수의 하루 평균으로 계산) */
@@ -101,8 +97,6 @@ export type LatestGroup = {
   brand90d?: number;
   comeback90d?: number;
   risk90d?: number;
-  /** Last.fm 누적 재생 */
-  playcount?: number | null;
   /** 유튜브 공식 채널 누적 조회 */
   views?: number | null;
   /** 최근 7일 많이 보도된 이슈 */
@@ -143,7 +137,6 @@ export type LatestFile = {
     naver: number | null;
     /** 멜론 TOP100 수집 시각 */
     chart: number | null;
-    lastfm: string | null;
     youtube: string | null;
   };
 };

@@ -5,7 +5,7 @@
 //   Last.fm(하루 1번) ─┘
 //
 // 실행: PREV_DIR=<이전 market-data 내용> OUT_DIR=<출력 폴더> npx tsx scripts/market/collect.ts
-// 필요한 환경변수: FANDEX_NAVER_NEWS_CLIENT_ID, FANDEX_NAVER_NEWS_CLIENT_SECRET, LASTFM_API_KEY
+// 필요한 환경변수: FANDEX_NAVER_NEWS_CLIENT_ID, FANDEX_NAVER_NEWS_CLIENT_SECRET, YOUTUBE_API_KEY
 
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -85,7 +85,7 @@ const SHORT_DAYS = 30;
 const LONG_DAYS = 90;
 
 /** 이 숫자를 올리면 이전 기록을 버리고 새 기준(KMI 1,000)으로 다시 시작한다. */
-const DATA_EPOCH = 17;
+const DATA_EPOCH = 18;
 
 type State = {
   version: string;
@@ -114,12 +114,6 @@ type State = {
   chart: { at: number; entries: ChartEntry[]; pointsById: Record<string, number>; source?: 'melon' | 'bugs' } | null;
   /** 최근 24시간 차트 스냅샷(음원 점수를 평균 내 야간 톱니를 없앤다) */
   chartRecent?: Array<{ at: number; points: Record<string, number> }>;
-  lastfm: {
-    date: string;
-    byId: Record<string, { listeners: number; playcount: number; name: string } | null>;
-  } | null;
-  /** Last.fm이 Pro 구독을 요구해 막힌 날(2026-12-01 정책 변경). 다시 열리면 지운다 */
-  lastfmBlocked?: { since: string };
   youtube?: {
     date: string;
     byId: Record<string, { subscribers: number | null; views: number; videos: number }>;
@@ -149,7 +143,6 @@ const state: State = (sameEpoch ? previousState : null) ?? {
   news: null,
   tagged: {},
   chart: null,
-  lastfm: null,
 };
 
 const history: HistoryFile = (sameEpoch ? readJson<HistoryFile>(join(PREV_DIR, 'history.json.gz'), true) : null) ?? {
@@ -234,11 +227,6 @@ function containsAny(text: string, words: readonly string[]): boolean {
  */
 const TITLE_ONLY_IDS = new Set(['hori7on']);
 
-/** Last.fm이 엉뚱한 아티스트로 잡히는 그룹의 검색 이름 */
-const LASTFM_NAME_OVERRIDES: Record<string, string> = {
-  // 'NOWZ'로 찾으면 우크라이나 메탈코어 밴드 'Noїz'가 잡힌다. 한글명으로 찾아야 큐브 소속 나우즈가 나온다.
-  nowadays: '나우즈',
-};
 
 /** 이름이 흔한 단어라 맥락어 없이 검색하면 다른 기사가 쏟아지는 그룹 */
 const AMBIGUOUS_IDS = new Set([
@@ -637,140 +625,6 @@ async function refreshChart(): Promise<void> {
   }
 }
 
-// ─────────────────────────── Last.fm ───────────────────────────
-
-const LASTFM_KEY = process.env.LASTFM_API_KEY ?? '';
-const KPOP_TAGS = ['k-pop', 'kpop', 'korean', 'k-rock', 'k-indie', 'korean rock', 'korean indie', 'k-hip-hop', 'korean hip hop', 'girl group', 'boy band', 'boy group', 'idol', 'k-ballad', 'k-r&b', 'virtual idol'];
-
-type LastfmInfo = { name: string; listeners: number; playcount: number; korean: boolean };
-
-/**
- * Last.fm은 2026-12-01부터 읽기 메서드에 API 키 소유자의 Pro 구독을 요구한다(HTTP 403, error 33).
- * 막힌 걸 확인하면 188팀을 헛돌리지 않고 마지막 스냅샷을 그대로 유지한다.
- */
-const LASTFM_PRO_REQUIRED = 'lastfm-pro-required';
-let lastfmBlocked = false;
-
-async function lastfmInfo(name: string, autocorrect: 0 | 1 = 1): Promise<LastfmInfo | null> {
-  const url = `https://ws.audioscrobbler.com/2.0/?method=artist.getinfo&artist=${encodeURIComponent(name)}&autocorrect=${autocorrect}&api_key=${LASTFM_KEY}&format=json`;
-  const response = await fetch(url);
-  const body = (await response.json().catch(() => ({}))) as {
-    error?: number;
-    artist?: { name: string; stats?: { listeners?: string; playcount?: string }; tags?: { tag?: Array<{ name: string }> } };
-  };
-  if (body.error === 33) {
-    lastfmBlocked = true;
-    throw new Error(LASTFM_PRO_REQUIRED);
-  }
-  if (!response.ok) throw new Error(`lastfm ${response.status}`);
-  if (!body.artist) return null;
-  const tags = (body.artist.tags?.tag ?? []).map((tag) => tag.name.toLowerCase());
-  return {
-    name: body.artist.name,
-    listeners: Number(body.artist.stats?.listeners ?? 0),
-    playcount: Number(body.artist.stats?.playcount ?? 0),
-    korean: tags.some((tag) => KPOP_TAGS.includes(tag)),
-  };
-}
-
-/**
- * Last.fm은 같은 그룹을 철자만 다른 두 페이지로 갖고 있을 때가 있다.
- * autocorrect=1이 기록이 거의 없는 쪽으로 보내서 BABYMONSTER가 60만 → 3.8만, tripleS가 46만 → 1.1만으로 잡혔다(2026-11-21).
- * 그래서 철자 그대로(autocorrect=0)와 Last.fm이 고친 이름을 둘 다 받아,
- * K-pop 태그로 확인된 쪽과 '같은 이름'인 페이지 중 기록이 많은 쪽을 쓴다.
- * 이름만 같고 K-pop 태그가 없는 동명이인(테크노 뮤지션 'Lucy' 등)은 그대로 걸러진다.
- */
-async function resolveLastfm(group: Group): Promise<LastfmInfo | null> {
-  const name = LASTFM_NAME_OVERRIDES[group.id] ?? group.lastfmName;
-  const [exact, corrected] = await Promise.all([lastfmInfo(name, 0), lastfmInfo(name, 1)]);
-  const verified = [exact, corrected].filter((info): info is LastfmInfo => !!info?.korean);
-  if (verified.length) {
-    const sameName = [exact, corrected].filter(
-      (info): info is LastfmInfo => !!info && verified.some((ok) => normalizeName(ok.name) === normalizeName(info.name)),
-    );
-    const best = sameName.reduce((top, info) => (info.listeners > top.listeners ? info : top));
-    // 고른 페이지 자체에 K-pop 태그가 없어도, 같은 이름의 태그 있는 페이지로 이미 확인된 그룹이라 그대로 쓴다.
-    // 이 한 줄이 없어서 2026-11-21 첫 실행에서 BABYMONSTER·tripleS·STAYC·에이핑크 등이 아예 빈 값이 됐다.
-    return { ...best, korean: true };
-  }
-  const korean = await lastfmInfo(group.koreanName, 1);
-  return korean?.korean ? korean : null;
-}
-
-async function refreshLastfm(): Promise<void> {
-  const today = kstDateString(NOW);
-  // 오늘 이미 받았으면 새로 추가된 그룹만 받는다.
-  const sameDay = state.lastfm?.date === today;
-  // 오늘 값이 빈 그룹(null)은 다음 실행에서 다시 받는다. 안 그러면 한 번 비면 다음 날까지 비어 있다(2026-11-21).
-  const targets = sameDay
-    ? GROUPS.filter((group) => !(group.id in state.lastfm!.byId) || state.lastfm!.byId[group.id] === null)
-    : GROUPS;
-  if (!targets.length) {
-    report.sources.lastfm = { status: 'cached', detail: today };
-    return;
-  }
-  if (!LASTFM_KEY) {
-    report.sources.lastfm = { status: 'skipped', detail: 'missing credentials' };
-    return;
-  }
-  const reportFrozen = () => {
-    report.sources.lastfm = {
-      status: 'failed',
-      detail: `Pro 구독 필요(2026-12-01 Last.fm 정책 변경) — ${state.lastfm?.date ?? '기록 없음'} 값 유지`,
-      fetched: 0,
-      verified: Object.values(state.lastfm?.byId ?? {}).filter(Boolean).length,
-      unverified: [],
-      failureCount: 0,
-    };
-  };
-  // 이미 막힌 걸 알면 한 팀만 찔러 보고, 여전히 막혀 있으면 바로 끝낸다.
-  const blockedSince = state.lastfmBlocked?.since ?? today;
-  if (state.lastfmBlocked) {
-    try {
-      await resolveLastfm(GROUPS[0]!);
-      state.lastfmBlocked = undefined;
-    } catch {
-      reportFrozen();
-      return;
-    }
-  }
-  const byId: NonNullable<State['lastfm']>['byId'] = sameDay ? { ...state.lastfm!.byId } : {};
-  const unverified: string[] = [];
-  let failures = 0;
-
-  await runWithConcurrency(targets, 3, async (group) => {
-    if (lastfmBlocked) return;
-    try {
-      const info = await resolveLastfm(group);
-      if (info?.korean) {
-        byId[group.id] = { listeners: info.listeners, playcount: info.playcount, name: info.name };
-      } else {
-        byId[group.id] = null;
-        unverified.push(group.id);
-      }
-    } catch {
-      failures += 1;
-      byId[group.id] = state.lastfm?.byId[group.id] ?? null;
-    }
-  });
-
-  if (lastfmBlocked) {
-    // 스냅샷(state.lastfm)은 손대지 않는다 — 마지막으로 실제로 받은 날 값이 그대로 남는다.
-    state.lastfmBlocked = { since: blockedSince };
-    reportFrozen();
-    return;
-  }
-  if (failures < targets.length / 2) state.lastfm = { date: today, byId };
-  report.sources.lastfm = {
-    status: failures ? 'partial' : 'ok',
-    detail: today,
-    fetched: targets.length,
-    verified: Object.values(byId).filter(Boolean).length,
-    unverified,
-    failureCount: failures,
-  };
-}
-
 // ─────────────────────────── 유튜브 ───────────────────────────
 
 const YOUTUBE_KEY = process.env.YOUTUBE_API_KEY ?? '';
@@ -829,9 +683,6 @@ async function refreshYoutube(): Promise<void> {
   }
 }
 
-function playcountOf(id: string): number | null {
-  return state.lastfm?.byId[id]?.playcount ?? null;
-}
 
 function viewsOf(id: string): number | null {
   return state.youtube?.byId[id]?.views ?? null;
@@ -1008,9 +859,6 @@ function subscribersOf(id: string): number | null {
   return state.youtube?.byId[id]?.subscribers ?? null;
 }
 
-function listenersOf(id: string): number | null {
-  return state.lastfm?.byId[id]?.listeners ?? null;
-}
 
 // ─────────────────────────── 원점수와 지수 ───────────────────────────
 
@@ -1079,7 +927,6 @@ function newsWeekCount(id: string, at = NOW, times?: number[]): number {
 type Metrics = Record<(typeof METRIC_ORDER)[number], number | null>;
 
 function liveMetrics(id: string): Metrics {
-  const listeners = listenersOf(id);
   const subscribers = subscribersOf(id);
   return {
     chartPoints: state.chart?.pointsById[id] ?? 0,
@@ -1092,9 +939,7 @@ function liveMetrics(id: string): Metrics {
     risk90d: countTagged(id, 'r', LONG_DAYS),
     news30d: newsWindowCount(id, 30),
     news90d: newsWindowCount(id, LONG_DAYS),
-    playcountK: playcountOf(id) ? Math.round(playcountOf(id)! / 1000) : null,
     viewsM: viewsOf(id) ? Math.round(viewsOf(id)! / 1_000_000) : null,
-    listenersK: listeners ? Math.round(listeners / 1000) : null,
     subscribersK: subscribers ? Math.round(subscribers / 1000) : null,
     albumFirstK: pickAlbum(id, kstDay(NOW)) ? Math.round(pickAlbum(id, kstDay(NOW))!.first / 1000) : null,
   };
@@ -1140,7 +985,7 @@ function computeRaw(): Record<string, RawScores> {
     const comebackMonth = countTagged(group.id, 'c', SHORT_DAYS);
     const brandMonth = countTagged(group.id, 'b', SHORT_DAYS);
     const raw: RawScores = {
-      musicAlbum: musicScore(chartPointsOf(group.id), playcountOf(group.id), viewsOf(group.id)),
+      musicAlbum: musicScore(chartPointsOf(group.id), viewsOf(group.id)),
       newsIssue: newsScore(
         newsWeekCount(group.id),
         newsMonth,
@@ -1148,7 +993,7 @@ function computeRaw(): Record<string, RawScores> {
         comebackMonth,
         brandMonth,
       ),
-      snsFandom: fandomScore(listenersOf(group.id), subscribersOf(group.id), playcountOf(group.id), viewsOf(group.id)),
+      snsFandom: fandomScore(subscribersOf(group.id), viewsOf(group.id)),
       brandFit: articleScore('brand', brandMonth, countTagged(group.id, 'b', LONG_DAYS)),
       comebackActivity: articleScore('comeback', comebackMonth, countTagged(group.id, 'c', LONG_DAYS)),
       growthMomentum: 50,
@@ -1167,7 +1012,7 @@ function computeIndex(raws: Record<string, RawScores>) {
   const floats: Record<string, number> = {};
   for (const group of GROUPS) {
     prices[group.id] = priceFromRaw(raws[group.id]);
-    floats[group.id] = fanFloat(listenersOf(group.id), subscribersOf(group.id));
+    floats[group.id] = fanFloat(subscribersOf(group.id));
   }
 
   // 팬덤 규모나 종목 구성이 바뀌어도 지수가 튀지 않게 제수를 조정한다(주가지수와 같은 방식).
@@ -1307,7 +1152,6 @@ async function backfillDaily(): Promise<void> {
 
   const entries: HistoryEntry[] = [];
   const rawsByDay: Array<Record<string, RawScores>> = [];
-  const listenersK = (id: string) => (listenersOf(id) ? Math.round(listenersOf(id)! / 1000) : null);
   const subscribersK = (id: string) => (subscribersOf(id) ? Math.round(subscribersOf(id)! / 1000) : null);
   days.forEach((day, dayIndex) => {
     const at = dayStart(day + 1) - 1;
@@ -1330,9 +1174,7 @@ async function backfillDaily(): Promise<void> {
         risk90d: countTagged(group.id, 'r', LONG_DAYS, at),
         news30d: windowNews(group.id, dayIndex, 30),
         news90d: windowNews(group.id, dayIndex, LONG_DAYS),
-        playcountK: playcountOf(group.id) ? Math.round(playcountOf(group.id)! / 1000) : null,
         viewsM: viewsOf(group.id) ? Math.round(viewsOf(group.id)! / 1_000_000) : null,
-        listenersK: listenersK(group.id),
         subscribersK: subscribersK(group.id),
         albumFirstK: pickAlbum(group.id, day) ? Math.round(pickAlbum(group.id, day)!.first / 1000) : null,
       };
@@ -1340,7 +1182,7 @@ async function backfillDaily(): Promise<void> {
       const comebackMonth = countTagged(group.id, 'c', SHORT_DAYS, at);
       const brandMonth = countTagged(group.id, 'b', SHORT_DAYS, at);
       const raw: RawScores = {
-        musicAlbum: musicScore(chart?.[group.id] ?? 0, playcountOf(group.id), viewsOf(group.id)),
+        musicAlbum: musicScore(chart?.[group.id] ?? 0, viewsOf(group.id)),
         newsIssue: newsScore(
           weekNews(group.id, dayIndex),
           newsMonth,
@@ -1348,7 +1190,7 @@ async function backfillDaily(): Promise<void> {
           comebackMonth,
           brandMonth,
         ),
-        snsFandom: fandomScore(listenersOf(group.id), subscribersOf(group.id), playcountOf(group.id), viewsOf(group.id)),
+        snsFandom: fandomScore(subscribersOf(group.id), viewsOf(group.id)),
         brandFit: articleScore('brand', brandMonth, countTagged(group.id, 'b', LONG_DAYS, at)),
         comebackActivity: articleScore('comeback', comebackMonth, countTagged(group.id, 'c', LONG_DAYS, at)),
         growthMomentum: 50,
@@ -1368,7 +1210,7 @@ async function backfillDaily(): Promise<void> {
 
   // 지수 기준: 복원 첫날 마감 = 1,000
   const floats = Object.fromEntries(
-    GROUPS.map((group) => [group.id, fanFloat(listenersOf(group.id), subscribersOf(group.id))]),
+    GROUPS.map((group) => [group.id, fanFloat(subscribersOf(group.id))]),
   );
   const capOf = (raws: Record<string, RawScores>) =>
     GROUPS.reduce((sum, group) => sum + priceFromRaw(raws[group.id]) * floats[group.id], 0);
@@ -1398,14 +1240,13 @@ async function main() {
   await Promise.all([
     refreshNews(),
     refreshChart(),
-    refreshLastfm(),
     refreshYoutube(),
     loadMelonWeeks(),
     loadAlbumReleases(),
   ]);
 
   // 첫 기록은 지수 기준(1,000)이 되므로, 뉴스·차트·Last.fm이 모두 있어야만 만든다.
-  if (state.divisor === null && (!state.news || !state.lastfm || !state.chart || (YOUTUBE_KEY && !state.youtube))) {
+  if (state.divisor === null && (!state.news || !state.chart || (YOUTUBE_KEY && !state.youtube))) {
     // 지수 기준은 만들지 않되, 다음 실행이 다시 받지 않도록 상태와 진단 리포트는 남긴다.
     report.notes.push('waiting for all sources before the first snapshot');
     // 과거 복원은 깊게 받은 기사가 필요하므로, 다음 실행이 다시 깊게 받도록 범위 기록을 지운다.
@@ -1440,7 +1281,6 @@ async function main() {
         {
           raw: packRaw(raws[group.id]),
           float: Math.round(floats[group.id] * 10000) / 10000,
-          listeners: listenersOf(group.id),
           subscribers: subscribersOf(group.id),
           news24h: state.news?.byId[group.id]?.count ?? 0,
           news7d: metrics[group.id].news7d ?? 0,
@@ -1453,7 +1293,6 @@ async function main() {
           risk90d: metrics[group.id].risk90d ?? 0,
           news30d: metrics[group.id].news30d ?? 0,
           news90d: metrics[group.id].news90d ?? 0,
-          playcount: playcountOf(group.id),
           views: viewsOf(group.id),
           stories: newsStories(group),
           tracksWeekAgo: tracksWeekAgo(group.id)?.tracks,
@@ -1472,7 +1311,6 @@ async function main() {
     sourceTimes: {
       naver: state.news?.at ?? null,
       chart: state.chart?.at ?? null,
-      lastfm: state.lastfm?.date ?? null,
       youtube: state.youtube?.date ?? null,
     },
   };
@@ -1485,7 +1323,6 @@ async function main() {
     historyDaily: history.daily.length,
     groupsWithNews: Object.values(latest.groups).filter((group) => group.news24h > 0).length,
     groupsOnChart: Object.values(latest.groups).filter((group) => group.chartPoints > 0).length,
-    groupsWithListeners: Object.values(latest.groups).filter((group) => group.listeners).length,
     groupsWithSubscribers: Object.values(latest.groups).filter((group) => group.subscribers).length,
     topNews: Object.entries(latest.groups)
       .sort((a, b) => b[1].news24h - a[1].news24h)

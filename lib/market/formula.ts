@@ -66,12 +66,8 @@ export const SCORE_BAND = {
   riskRate: [1, 20],
   /** 멜론 TOP100 점수 합(1위 100점 … 100위 1점) */
   chartPoints: [5, 900],
-  /** Last.fm 누적 재생 */
-  playcount: [100_000, 500_000_000],
   /** 유튜브 공식 채널 누적 조회 */
   views: [10_000_000, 10_000_000_000],
-  /** Last.fm 청취자 */
-  listeners: [3_000, 5_000_000],
   /** 유튜브 구독자 */
   subscribers: [10_000, 20_000_000],
   /** 써클차트 초동판매량(버전 합산) */
@@ -81,7 +77,7 @@ export const SCORE_BAND = {
 /**
  * 차트 밖 그룹의 음원 점수 바닥(2026-11-21 새 방정식).
  * 예전에는 누적 재생·조회를 음원에 그대로 더해서 음원과 팬덤의 상관이 +0.87이었다 — 사실상 같은 변수였다.
- * 이제 음원은 멜론 차트가 중심이고, 차트에 없는 그룹만 누적 소비 점수의 일부를 바닥으로 받는다.
+ * 이제 음원은 멜론 차트가 중심이고, 차트에 없는 그룹만 누적 조회 점수의 일부를 바닥으로 받는다.
  * 상한이 있어서 '차트에 없다'는 사실 자체가 점수에 남는다.
  */
 export const OFF_CHART_CAP = 35;
@@ -102,11 +98,6 @@ export function chartScore(chartPoints: number): number {
   return band(chartPoints, SCORE_BAND.chartPoints[0], SCORE_BAND.chartPoints[1], 20, 100);
 }
 
-/** Last.fm 누적 재생 점수 */
-export function playcountScore(playcount: number | null): number {
-  return band(playcount, SCORE_BAND.playcount[0], SCORE_BAND.playcount[1], 10, 95);
-}
-
 /** 유튜브 공식 채널 누적 조회 점수 */
 export function viewsScore(views: number | null): number {
   return band(views, SCORE_BAND.views[0], SCORE_BAND.views[1], 10, 95);
@@ -117,14 +108,14 @@ function meanOfPresent(values: Array<number | null>): number {
   return present.length ? present.reduce((sum, value) => sum + value, 0) / present.length : 0;
 }
 
-/** 누적 소비 점수: Last.fm 누적 재생과 유튜브 누적 조회 점수의 평균(한쪽만 있으면 그 점수) */
-export function consumptionScore(playcount: number | null, views: number | null): number {
-  return meanOfPresent([playcount ? playcountScore(playcount) : null, views ? viewsScore(views) : null]);
+/** 누적 소비 점수: 유튜브 공식 채널 누적 조회(2026-12-09부터 Last.fm 재생은 받을 수 없다) */
+export function consumptionScore(views: number | null): number {
+  return views ? viewsScore(views) : 0;
 }
 
-/** 음원: 멜론 차트 점수. 차트 밖 그룹은 누적 소비 점수의 45%를 바닥으로 받되 35점을 넘지 않는다. */
-export function musicScore(chartPoints: number, playcount: number | null, views: number | null): number {
-  const consumption = consumptionScore(playcount, views);
+/** 음원: 멜론 차트 점수. 차트 밖 그룹은 누적 조회 점수의 45%를 바닥으로 받되 35점을 넘지 않는다. */
+export function musicScore(chartPoints: number, views: number | null): number {
+  const consumption = consumptionScore(views);
   const floor = consumption > 0 ? Math.min(OFF_CHART_CAP, OFF_CHART_SHARE * consumption) : 0;
   return Math.max(chartScore(chartPoints), floor);
 }
@@ -197,43 +188,27 @@ export function articleScore(key: 'brand' | 'comeback' | 'risk', month: number, 
   return band(windowBlend(month, quarter), low, high);
 }
 
-/** Last.fm 청취자 3천 명 → 5점, 500만 명 → 100점(더 많으면 100점 이상) */
-export function listenerScore(listeners: number | null): number {
-  return band(listeners, SCORE_BAND.listeners[0], SCORE_BAND.listeners[1], 5, 100);
-}
-
 /** 유튜브 구독자 1만 명 → 5점, 2,000만 명 → 100점(더 많으면 100점 이상) */
 export function subscriberScore(subscribers: number | null): number {
   return band(subscribers, SCORE_BAND.subscribers[0], SCORE_BAND.subscribers[1], 5, 100);
 }
 
 /**
- * 팬덤: Last.fm 청취자·누적 재생과 유튜브 구독자·누적 조회 점수의 평균(있는 것만).
- * 누적 소비(재생·조회)와 청취자·구독자의 상관이 +0.98이라 따로 변수로 둘 이유가 없어
- * 2026-11-21에 하나로 합쳤다.
+ * 팬덤: 공식 유튜브 구독자와 누적 조회 점수의 평균(있는 것만).
+ * 누적 소비(조회)와 구독자의 상관이 +0.98이라 따로 변수로 둘 이유가 없어 2026-11-21에 하나로 합쳤다.
+ * 2026-12-09: Last.fm이 읽기 API를 Pro 전용으로 바꿔(error 33) 청취자·누적 재생을 받을 수 없게 되자
+ * 사용자 결정으로 유튜브만 쓴다. 공식 채널이 확인되지 않은 15팀은 0(= 기록 없음)이 되어 평균에서 빠진다.
  */
-export function fandomScore(
-  listeners: number | null,
-  subscribers: number | null,
-  playcount: number | null = null,
-  views: number | null = null,
-): number {
+export function fandomScore(subscribers: number | null, views: number | null = null): number {
   return meanOfPresent([
-    listeners ? listenerScore(listeners) : null,
     subscribers ? subscriberScore(subscribers) : null,
-    playcount ? playcountScore(playcount) : null,
     views ? viewsScore(views) : null,
   ]);
 }
 
-/**
- * 팬캡에 쓰는 팬덤 규모(유통 물량). 10만 명 = 1.
- * Last.fm 청취자와 유튜브 구독자가 둘 다 있으면 평균, 한쪽만 있으면 그 값.
- */
-export function fanFloat(listeners: number | null, subscribers: number | null = null): number {
-  const counts = [listeners, subscribers].filter((count): count is number => !!count && count > 0);
-  const people = counts.length ? counts.reduce((sum, count) => sum + count, 0) / counts.length : 0;
-  return Math.max(people, 10_000) / 100_000;
+/** 팬캡에 쓰는 팬덤 규모(유통 물량). 공식 유튜브 구독자 10만 명 = 1. */
+export function fanFloat(subscribers: number | null): number {
+  return Math.max(subscribers && subscribers > 0 ? subscribers : 0, 10_000) / 100_000;
 }
 
 export const MOMENTUM_SOURCES: readonly VariableId[] = ['musicAlbum', 'newsIssue', 'snsFandom', 'albumSales'];
@@ -271,9 +246,10 @@ export function withMinimum(raw: RawScores): RawScores {
 /**
  * 중위 그룹이 50점(가격 100)에 오도록 맞추는 상수. 한 번 정해 박아 두고 매일 다시 계산하지 않는다.
  * 2026-11-22 음반을 넣은 188팀 분포에서 보정 전 중위가 32.4점이었다(양수 계수 합 5.5 기준).
+ * 2026-12-09 Last.fm을 빼고 다시 재니 보정 전 중위가 33.2점이어서 16.8로 내렸다.
  * 변수를 더하거나 계수를 바꾸면 다시 잡아야 한다.
  */
-export const SCORE_CALIBRATION = 17.6;
+export const SCORE_CALIBRATION = 16.8;
 
 /** 그 그룹에 기록이 있는 양수 변수들의 계수 합(종합 점수의 분모) */
 export function positiveWeight(raw: RawScores): number {

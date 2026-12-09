@@ -12,8 +12,8 @@ import {
   MOMENTUM_GAIN,
   MOMENTUM_SOURCES,
   SCORE_BAND,
-  listenerScore,
   subscriberScore,
+  viewsScore,
   positiveWeight,
   type RawScores,
 } from './formula';
@@ -137,19 +137,15 @@ export function explainVariable(input: ExplainInput): VariableDetail {
       for (const [rank, title] of weekAgo ?? []) {
         if (!current.has(title)) causes.push({ title, meta: `전에 ${rank}위`, tag: '차트 아웃', tone: 'down' });
       }
-      const playcount = group.playcount ?? null;
       const views = group.views ?? null;
-      const consumption = [
-        playcount ? `Last.fm 누적 재생 ${bigNumber(playcount)}회` : null,
-        views ? `유튜브 누적 조회 ${bigNumber(views)}회` : null,
-      ].filter(Boolean);
+      const consumption = views ? [`유튜브 누적 조회 ${bigNumber(views)}회`] : [];
       const top = input.chartTracks[0];
       return {
         headline: top
           ? `멜론 TOP100에 ${quote(top.title)}(${top.rank}위)${input.chartTracks.length > 1 ? ` 등 ${input.chartTracks.length}곡` : ''}이 올라 차트 점수 ${count(points)}점을 받았어요.${consumption.length ? ` 여기에 ${consumption.join(', ')}이 더해졌어요.` : ''}`
           : consumption.length
             ? `지금 멜론 TOP100에 든 곡은 없어요. 점수는 ${consumption.join(', ')}에서 나왔어요.`
-            : `지금 멜론 TOP100에 든 곡도, 확인된 재생·조회 기록도 없어요. ${MINIMUM_NOTE}`,
+            : `지금 멜론 TOP100에 든 곡도, 확인된 유튜브 조회 기록도 없어요. ${MINIMUM_NOTE}`,
         causesTitle:
           input.chartTracks.length || weekAgo?.length
             ? `멜론 TOP100 곡${weekAgo !== undefined ? ` (${group.tracksWeekAgoLabel ?? '1주 전'}과 비교)` : ''}`
@@ -196,7 +192,6 @@ export function explainVariable(input: ExplainInput): VariableDetail {
       };
     }
     case 'snsFandom': {
-      const listeners = metrics.listenersK;
       const subscribers = metrics.subscribersK;
       const causes: DetailItem[] = [];
       const add = (label: string, now: number | null, then: number | null, score: number) => {
@@ -209,21 +204,24 @@ export function explainVariable(input: ExplainInput): VariableDetail {
           tone: diff ? (diff > 0 ? 'up' : 'down') : undefined,
         });
       };
-      add('Last.fm 청취자', listeners, before('listenersK'), listeners !== null ? listenerScore(listeners * 1000) : 0);
       add('유튜브 구독자', subscribers, before('subscribersK'), subscribers !== null ? subscriberScore(subscribers * 1000) : 0);
+      const viewsM = metrics.viewsM;
+      if (viewsM !== null) {
+        causes.push({ title: `유튜브 누적 조회 ${bigNumber(viewsM * 1_000_000)}회`, meta: `${point(viewsScore(viewsM * 1_000_000))}점` });
+      }
       return {
         headline: causes.length
-          ? `전 세계 음악 청취자와 공식 유튜브 구독자 규모가 팬덤 점수가 됐어요: ${causes.map((item) => item.title).join(', ')}.`
-          : `확인된 Last.fm·유튜브 기록이 없어요. ${MINIMUM_NOTE}`,
+          ? `공식 유튜브 채널 규모가 팬덤 점수가 됐어요: ${causes.map((item) => item.title).join(', ')}.`
+          : `확인된 공식 유튜브 채널이 없어요. ${MINIMUM_NOTE}`,
         causesTitle: '팬덤 규모',
         causes,
         change: changeSentence(id, weight, rawDelta),
         method: [
-          `청취자 ${bigNumber(SCORE_BAND.listeners[0])}명 = 5점, ${bigNumber(SCORE_BAND.listeners[1])}명 = 100점 / 구독자 ${bigNumber(SCORE_BAND.subscribers[0])}명 = 5점, ${bigNumber(SCORE_BAND.subscribers[1])}명 = 100점(더 많으면 100점 이상, 로그 눈금).`,
-          `여기에 Last.fm 누적 재생(${bigNumber(SCORE_BAND.playcount[0])}회 10점 ~ ${bigNumber(SCORE_BAND.playcount[1])}회 95점)과 유튜브 누적 조회(${bigNumber(SCORE_BAND.views[0])}회 ~ ${bigNumber(SCORE_BAND.views[1])}회) 점수를 더해, 있는 것들의 평균을 써요.`,
+          `구독자 ${bigNumber(SCORE_BAND.subscribers[0])}명 = 5점, ${bigNumber(SCORE_BAND.subscribers[1])}명 = 100점(더 많으면 100점 이상, 로그 눈금).`,
+          `여기에 누적 조회(${bigNumber(SCORE_BAND.views[0])}회 10점 ~ ${bigNumber(SCORE_BAND.views[1])}회 95점) 점수를 더해 평균을 써요. 2026-12-09부터 Last.fm 청취자·재생은 제공처 유료화로 받을 수 없어 유튜브만 씁니다.`,
         ],
         note: input.weekAgoBackfilled
-          ? '과거 복원 구간은 청취자·구독자 과거 기록이 없어 현재 값을 써서, 이 기간에는 변화가 없어요.'
+          ? '과거 복원 구간은 구독자·조회 과거 기록이 없어 현재 값을 써서, 이 기간에는 변화가 없어요.'
           : '하루 1번 갱신돼요.',
       };
     }
