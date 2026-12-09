@@ -6,26 +6,35 @@ jobs:
   check:
     runs-on: ubuntu-24.04
     steps:
-      - name: What does circlechart return now?
+      - name: Can the runner reach Last.fm, and does the key work?
+        env:
+          KEY: ${{ secrets.LASTFM_API_KEY }}
         run: |
-          UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36'
-          for mode in "plain" "follow"; do
-            if [ "$mode" = "follow" ]; then F="-L"; else F=""; fi
-            code=$(curl -sS $F -o c.html -w '%{http_code}|%{url_effective}|%{size_download}' --max-time 60 -A "$UA" \
-              -H 'Accept-Language: ko-KR,ko;q=0.9' https://circlechart.kr/page_chart/album.circle || echo "exit-$?")
-            opts=$(grep -o '<option value="[0-9]\{6\}"' c.html | wc -l)
-            echo "::notice title=album.circle $mode::$code options=$opts"
-            head -c 200 c.html | tr -d '\n' | sed 's/::/__/g' > h.txt
-            echo "::notice title=head $mode::$(cat h.txt)"
-          done
-      - name: Does the API still answer?
-        run: |
-          UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36'
-          out=$(curl -sS -o a.json -w '%{http_code}|%{size_download}' --max-time 60 -A "$UA" \
-            -H 'Referer: https://circlechart.kr/page_chart/album.circle' -H 'X-Requested-With: XMLHttpRequest' \
-            --data-urlencode 'nationGbn=T' --data-urlencode 'termGbn=week' --data-urlencode 'hitYear=2026' \
-            --data-urlencode 'targetTime=47' --data-urlencode 'yearTime=3' \
-            --data-urlencode 'curUrl=circlechart.kr/page_chart/album.circle?' \
-            https://circlechart.kr/data/api/chart/album || echo "exit-$?")
-          rows=$(grep -o 'ALBUM_NAME' a.json | wc -l)
-          echo "::notice title=api week47::$out rows=$rows"
+          if [ -z "$KEY" ]; then echo "::notice title=key::LASTFM_API_KEY 시크릿이 비어 있어요"; else echo "::notice title=key::키 길이 ${#KEY}"; fi
+          # 1) 키 없이 — 연결 자체가 되는지
+          code=$(curl -sS -o a.json -w '%{http_code}' --max-time 30 \
+            'https://ws.audioscrobbler.com/2.0/?method=artist.getinfo&artist=aespa&format=json' || echo "exit-$?")
+          echo "::notice title=no-key::$code $(head -c 150 a.json | tr -d '\n')"
+          # 2) 키로 — 응답에서 키는 절대 출력하지 않는다
+          code=$(curl -sS -o b.json -w '%{http_code}' --max-time 30 \
+            "https://ws.audioscrobbler.com/2.0/?method=artist.getinfo&artist=aespa&api_key=$KEY&format=json&autocorrect=1" || echo "exit-$?")
+          body=$(python3 -c "
+import json,sys
+try:
+    d=json.load(open('b.json'))
+except Exception as e:
+    print('파싱 실패:', str(e)[:80]); raise SystemExit
+if 'error' in d: print('error', d['error'], d.get('message','')[:80])
+else:
+    a=d.get('artist',{}); s=a.get('stats',{})
+    print('ok name=',a.get('name'),'listeners=',s.get('listeners'),'playcount=',s.get('playcount'))
+")
+          echo "::notice title=with-key::$code $body"
+          # 3) autocorrect=0 쪽도 (resolveLastfm이 둘 다 부른다)
+          code=$(curl -sS -o c.json -w '%{http_code}' --max-time 30 \
+            "https://ws.audioscrobbler.com/2.0/?method=artist.getinfo&artist=aespa&api_key=$KEY&format=json&autocorrect=0" || echo "exit-$?")
+          echo "::notice title=autocorrect0::$code $(python3 -c "
+import json
+d=json.load(open('c.json'))
+print('error',d['error'],d.get('message','')[:60]) if 'error' in d else print('ok',d['artist']['stats']['listeners'])
+")"
