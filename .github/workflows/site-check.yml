@@ -1,4 +1,4 @@
-name: site check (probe)
+name: lastfm probe
 on:
   push:
     branches: ['sitecheck-probe']
@@ -10,23 +10,12 @@ jobs:
         env:
           KEY: ${{ secrets.LASTFM_API_KEY }}
         run: |
-          if [ -z "$KEY" ]; then echo "::notice title=key::LASTFM_API_KEY 비어 있음"; else echo "::notice title=key::키 길이 ${#KEY}"; fi
-          code=$(curl -sS -o a.json -w '%{http_code}' --max-time 30 \
-            'https://ws.audioscrobbler.com/2.0/?method=artist.getinfo&artist=aespa&format=json' || echo "exit-$?")
-          echo "::notice title=no-key::$code $(head -c 120 a.json | tr -d '\n')"
-          code=$(curl -sS -o b.json -w '%{http_code}' --max-time 30 \
-            "https://ws.audioscrobbler.com/2.0/?method=artist.getinfo&artist=aespa&api_key=$KEY&format=json&autocorrect=1" || echo "exit-$?")
-          echo "::notice title=with-key::$code $(python3 -c "
-import json
-try: d=json.load(open('b.json'))
-except Exception as e: print('파싱실패', str(e)[:60]); raise SystemExit
-print('error', d['error'], str(d.get('message'))[:70]) if 'error' in d else print('ok listeners=', d['artist']['stats']['listeners'])
-")"
-          code=$(curl -sS -o c.json -w '%{http_code}' --max-time 30 \
-            "https://ws.audioscrobbler.com/2.0/?method=artist.getinfo&artist=aespa&api_key=$KEY&format=json&autocorrect=0" || echo "exit-$?")
-          echo "::notice title=autocorrect0::$code $(python3 -c "
-import json
-try: d=json.load(open('c.json'))
-except Exception as e: print('파싱실패', str(e)[:60]); raise SystemExit
-print('error', d['error'], str(d.get('message'))[:70]) if 'error' in d else print('ok listeners=', d['artist']['stats']['listeners'])
-")"
+          if [ -z "$KEY" ]; then echo "::notice title=key::LASTFM_API_KEY empty"; else echo "::notice title=key::key length ${#KEY}"; fi
+          c1=$(curl -sS -o a.json -w '%{http_code}' --max-time 30 "https://ws.audioscrobbler.com/2.0/?method=artist.getinfo&artist=aespa&format=json" || echo "curlfail")
+          echo "::notice title=no-key::$c1 $(tr -d '\n' < a.json | head -c 150)"
+          c2=$(curl -sS -o b.json -w '%{http_code}' --max-time 30 "https://ws.audioscrobbler.com/2.0/?method=artist.getinfo&artist=aespa&api_key=$KEY&format=json&autocorrect=1" || echo "curlfail")
+          echo "::notice title=with-key::$c2 err=$(jq -r '.error // "none"' b.json 2>/dev/null) msg=$(jq -r '.message // ""' b.json 2>/dev/null | head -c 80) listeners=$(jq -r '.artist.stats.listeners // ""' b.json 2>/dev/null)"
+          c3=$(curl -sS -o c.json -w '%{http_code}' --max-time 30 "https://ws.audioscrobbler.com/2.0/?method=artist.getinfo&artist=%EC%97%90%EC%8A%A4%ED%8C%8C&api_key=$KEY&format=json&autocorrect=1" || echo "curlfail")
+          echo "::notice title=korean-name::$c3 err=$(jq -r '.error // "none"' c.json 2>/dev/null) listeners=$(jq -r '.artist.stats.listeners // ""' c.json 2>/dev/null)"
+          c4=$(curl -sS -o d.json -w '%{http_code}' --max-time 30 "https://ws.audioscrobbler.com/2.0/?method=artist.search&artist=aespa&api_key=$KEY&format=json&limit=3" || echo "curlfail")
+          echo "::notice title=search::$c4 err=$(jq -r '.error // "none"' d.json 2>/dev/null) n=$(jq -r '.results.artistmatches.artist | length' d.json 2>/dev/null)"
