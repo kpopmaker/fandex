@@ -724,6 +724,7 @@ async function refreshLastfm(): Promise<void> {
     };
   };
   // 이미 막힌 걸 알면 한 팀만 찔러 보고, 여전히 막혀 있으면 바로 끝낸다.
+  const blockedSince = state.lastfmBlocked?.since ?? today;
   if (state.lastfmBlocked) {
     try {
       await resolveLastfm(GROUPS[0]!);
@@ -755,7 +756,7 @@ async function refreshLastfm(): Promise<void> {
 
   if (lastfmBlocked) {
     // 스냅샷(state.lastfm)은 손대지 않는다 — 마지막으로 실제로 받은 날 값이 그대로 남는다.
-    state.lastfmBlocked = { since: state.lastfmBlocked?.since ?? today };
+    state.lastfmBlocked = { since: blockedSince };
     reportFrozen();
     return;
   }
