@@ -47,6 +47,8 @@ export type MarketMeta = {
   artistCount: number;
   /** 마지막 수집이 1시간 넘게 지났는지 */
   stale: boolean;
+  /** Last.fm 청취자·재생수가 멈춘 날(이틀 넘게 갱신이 없을 때). 없으면 null */
+  lastfmFrozenAt: string | null;
 };
 
 const QUOTE_PERIODS = ['1D', '1W', '1M'] as const;
@@ -120,11 +122,14 @@ function buildQuotes(dataset: MarketDataset): ArtistQuote[] {
 }
 
 function meta(dataset: MarketDataset): MarketMeta {
+  const lastfmDate = dataset.latest.sourceTimes?.lastfm ?? null;
+  const lastfmAge = lastfmDate ? Date.now() - Date.parse(`${lastfmDate}T09:00:00+09:00`) : 0;
   return {
     asOf: dataset.latest.asOf,
     startedAt: dataset.latest.startedAt,
     artistCount: Object.keys(dataset.latest.groups).length,
     stale: Date.now() - dataset.latest.generatedAt > 60 * 60 * 1000,
+    lastfmFrozenAt: lastfmDate && lastfmAge > 2 * 24 * 60 * 60 * 1000 ? lastfmDate : null,
   };
 }
 

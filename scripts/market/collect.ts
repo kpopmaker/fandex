@@ -118,6 +118,8 @@ type State = {
     date: string;
     byId: Record<string, { listeners: number; playcount: number; name: string } | null>;
   } | null;
+  /** Last.fm이 Pro 구독을 요구해 막힌 날(2026-12-01 정책 변경). 다시 열리면 지운다 */
+  lastfmBlocked?: { since: string };
   youtube?: {
     date: string;
     byId: Record<string, { subscribers: number | null; views: number; videos: number }>;
@@ -642,13 +644,25 @@ const KPOP_TAGS = ['k-pop', 'kpop', 'korean', 'k-rock', 'k-indie', 'korean rock'
 
 type LastfmInfo = { name: string; listeners: number; playcount: number; korean: boolean };
 
+/**
+ * Last.fm은 2026-12-01부터 읽기 메서드에 API 키 소유자의 Pro 구독을 요구한다(HTTP 403, error 33).
+ * 막힌 걸 확인하면 188팀을 헛돌리지 않고 마지막 스냅샷을 그대로 유지한다.
+ */
+const LASTFM_PRO_REQUIRED = 'lastfm-pro-required';
+let lastfmBlocked = false;
+
 async function lastfmInfo(name: string, autocorrect: 0 | 1 = 1): Promise<LastfmInfo | null> {
   const url = `https://ws.audioscrobbler.com/2.0/?method=artist.getinfo&artist=${encodeURIComponent(name)}&autocorrect=${autocorrect}&api_key=${LASTFM_KEY}&format=json`;
   const response = await fetch(url);
-  if (!response.ok) throw new Error(`lastfm ${response.status}`);
-  const body = (await response.json()) as {
+  const body = (await response.json().catch(() => ({}))) as {
+    error?: number;
     artist?: { name: string; stats?: { listeners?: string; playcount?: string }; tags?: { tag?: Array<{ name: string }> } };
   };
+  if (body.error === 33) {
+    lastfmBlocked = true;
+    throw new Error(LASTFM_PRO_REQUIRED);
+  }
+  if (!response.ok) throw new Error(`lastfm ${response.status}`);
   if (!body.artist) return null;
   const tags = (body.artist.tags?.tag ?? []).map((tag) => tag.name.toLowerCase());
   return {
@@ -699,11 +713,32 @@ async function refreshLastfm(): Promise<void> {
     report.sources.lastfm = { status: 'skipped', detail: 'missing credentials' };
     return;
   }
+  const reportFrozen = () => {
+    report.sources.lastfm = {
+      status: 'failed',
+      detail: `Pro 구독 필요(2026-12-01 Last.fm 정책 변경) — ${state.lastfm?.date ?? '기록 없음'} 값 유지`,
+      fetched: 0,
+      verified: Object.values(state.lastfm?.byId ?? {}).filter(Boolean).length,
+      unverified: [],
+      failureCount: 0,
+    };
+  };
+  // 이미 막힌 걸 알면 한 팀만 찔러 보고, 여전히 막혀 있으면 바로 끝낸다.
+  if (state.lastfmBlocked) {
+    try {
+      await resolveLastfm(GROUPS[0]!);
+      state.lastfmBlocked = undefined;
+    } catch {
+      reportFrozen();
+      return;
+    }
+  }
   const byId: NonNullable<State['lastfm']>['byId'] = sameDay ? { ...state.lastfm!.byId } : {};
   const unverified: string[] = [];
   let failures = 0;
 
   await runWithConcurrency(targets, 3, async (group) => {
+    if (lastfmBlocked) return;
     try {
       const info = await resolveLastfm(group);
       if (info?.korean) {
@@ -718,6 +753,12 @@ async function refreshLastfm(): Promise<void> {
     }
   });
 
+  if (lastfmBlocked) {
+    // 스냅샷(state.lastfm)은 손대지 않는다 — 마지막으로 실제로 받은 날 값이 그대로 남는다.
+    state.lastfmBlocked = { since: state.lastfmBlocked?.since ?? today };
+    reportFrozen();
+    return;
+  }
   if (failures < targets.length / 2) state.lastfm = { date: today, byId };
   report.sources.lastfm = {
     status: failures ? 'partial' : 'ok',
