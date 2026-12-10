@@ -351,6 +351,13 @@
    "source": "youtube-resolve handle, 2026-11-07 검토",
    "verifiedAt": "2026-11-07"
   },
+  "dxmon": {
+   "channelId": "UCrhNp7bqMHOjVfMcyjk_J9Q",
+   "title": "DXMON (다이몬)",
+   "handle": "@dxmon_hm",
+   "source": "youtube-resolve 한글명 검색, 2026-12-10 검토",
+   "verifiedAt": "2026-12-10"
+  },
   "enhypen": {
    "channelId": "UCArLZtok93cO5R9RI4_Y5Jw",
    "title": "ENHYPEN",
@@ -568,6 +575,20 @@
    "source": "youtube-resolve handle, 2026-11-07 검토",
    "verifiedAt": "2026-11-07"
   },
+  "infinite": {
+   "channelId": "UCIy61yOpYrzn9hqI5N2KTzw",
+   "title": "INFINITE Official",
+   "handle": "@IFNT.Official",
+   "source": "사용자가 직접 확인해 알려준 채널, 2026-12-10",
+   "verifiedAt": "2026-12-10"
+  },
+  "ioi": {
+   "channelId": "UC7eHynJ83ypIf_586YR5lqQ",
+   "title": "SWING ENTERTAINMENT",
+   "handle": "@SWINGENTERTAINMENT",
+   "source": "사용자가 직접 확인해 알려준 채널(소속사 채널), 2026-12-10",
+   "verifiedAt": "2026-12-10"
+  },
   "itzy": {
    "channelId": "UCDhM2k2Cua-JdobAh5moMFg",
    "title": "ITZY",
@@ -602,6 +623,13 @@
    "handle": "@justb_official",
    "source": "youtube-resolve handle, 2026-11-07 검토",
    "verifiedAt": "2026-11-07"
+  },
+  "kara": {
+   "channelId": "UCbxYZzVHUrv-AhR6KZzGo0A",
+   "title": "KARA Official",
+   "handle": "@karaofficial329",
+   "source": "youtube-resolve 한글명 검색, 2026-12-10 검토",
+   "verifiedAt": "2026-12-10"
   },
   "kard": {
    "channelId": "UC5OwlwvsVmf_lXHguB6OYFw",
@@ -945,6 +973,20 @@
    "source": "https://www.youtube.com/channel/UCdVD0MsYecQaIE5Ru-pOIQQ",
    "verifiedAt": "2026-10-02"
   },
+  "saymyname": {
+   "channelId": "UC-we351yXoKcODFHiKrC84Q",
+   "title": "SAY MY NAME",
+   "handle": "@sa2m2nam3",
+   "source": "youtube-resolve 한글명 검색, 2026-12-10 검토",
+   "verifiedAt": "2026-12-10"
+  },
+  "seeya": {
+   "channelId": "UCn6SB-9q1gNfGhx9_fFxIxg",
+   "title": "SEEYA Official",
+   "handle": "@seeya_ent_official",
+   "source": "youtube-resolve 한글명 검색, 2026-12-10 검토",
+   "verifiedAt": "2026-12-10"
+  },
   "seventeen": {
    "channelId": "UCfkXDY7vwkcJ8ddFGz8KusA",
    "title": "SEVENTEEN",
@@ -1050,12 +1092,26 @@
    "source": "youtube-resolve handle, 2026-11-07 검토",
    "verifiedAt": "2026-11-07"
   },
+  "trendz": {
+   "channelId": "UCvc55IOOCI165H3raqcjjrg",
+   "title": "TRENDZ(트렌드지)",
+   "handle": "@trendz_offcl",
+   "source": "youtube-resolve 한글명 검색, 2026-12-10 검토",
+   "verifiedAt": "2026-12-10"
+  },
   "triples": {
    "channelId": "UCJnL-TBcsYrF2SLs7tmiC8Q",
    "title": "tripleS official",
    "handle": "@triplescosmos",
    "source": "youtube-resolve search, 2026-11-07 검토",
    "verifiedAt": "2026-11-07"
+  },
+  "tunexx": {
+   "channelId": "UCjyoasKZmVv1uHDIID04ivw",
+   "title": "TUNEXX",
+   "handle": "@official_tunexx",
+   "source": "youtube-resolve 한글명 검색, 2026-12-10 검토",
+   "verifiedAt": "2026-12-10"
   },
   "tvxq": {
    "channelId": "UC6dXhxQtzjlEGauwEGtLuSw",
@@ -1118,6 +1174,13 @@
    "handle": "@viviz.official",
    "source": "youtube-resolve search, 2026-11-07 검토",
    "verifiedAt": "2026-11-07"
+  },
+  "vixx": {
+   "channelId": "UCNEjjFoX8M3aIz416Ep90XA",
+   "title": "RealVIXX",
+   "handle": "@realvixx",
+   "source": "youtube-resolve 한글명 검색, 2026-12-10 검토",
+   "verifiedAt": "2026-12-10"
   },
   "vvup": {
    "channelId": "UCOCmok56Fc0yODLljdcOS9Q",
@@ -1214,18 +1277,9 @@
  "excluded": {
   "buzz": "파파버즈(다른 채널)",
   "csr": "Consumer Research Studios(다른 채널)",
-  "dxmon": "구독자 148명 채널",
-  "infinite": "Infinite(구독자 2,600만 해외 채널, 그룹과 무관)",
-  "ioi": "Innovative India(다른 채널)",
-  "kara": "Kara and Nate(다른 채널)",
   "lucy": "Lucy Bella(다른 채널)",
   "peppertones": "구독자 수 비공개, 확인 불가",
-  "saymyname": "다른 채널",
   "secret": "SECRET NUMBER(다른 그룹)",
-  "seeya": "보람씨야(다른 채널)",
-  "thenuts": "개인 채널",
-  "trendz": "Trendz Now(다른 채널)",
-  "tunexx": "구독자 9명 채널",
-  "vixx": "구독자 115명 채널"
+  "thenuts": "개인 채널"
  }
 }

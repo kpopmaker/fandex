@@ -85,7 +85,7 @@ const SHORT_DAYS = 30;
 const LONG_DAYS = 90;
 
 /** 이 숫자를 올리면 이전 기록을 버리고 새 기준(KMI 1,000)으로 다시 시작한다. */
-const DATA_EPOCH = 19;
+const DATA_EPOCH = 20;
 
 type State = {
   version: string;
@@ -219,6 +219,18 @@ const RISK_CLEARED = ['무혐의', '불기소', '사실무근'];
  */
 const RISK_THIRD_PARTY = ['추모', '애도', '피해자', '유족', '기부', '위로', '동참', '혐오', '고인', '빈소', '조문', '예방'];
 
+/**
+ * 오래전 일을 돌아보는 제목. 지금 벌어진 악재가 아니다.
+ * 2026-12-10: 씨엘의 '2NE1 해체 10년' 인터뷰 세 건으로 2NE1 조정이 상한(100점, 가격 −30%)에 닿았다.
+ */
+const RISK_RETROSPECTIVE = [/\d+\s*년\s*만/, /\d+\s*년\s*전/, /\d+\s*년\s*지났/, /\d+\s*주년/, /\d+\s*년\s*앞두/];
+
+/**
+ * 이미 팀을 떠난 멤버 기사. 그룹의 현재 악재가 아니다.
+ * 2026-12-10: 'AB6IX 출신 임영민 음주운전', '빅뱅 출신 승리 마약 다큐'가 그룹 악재로 잡혔다.
+ */
+const RISK_FORMER_MEMBER = ['출신', '전 멤버', '전멤버', '탈퇴한', '떠난', '前'];
+
 /** 이름과 악재어 사이에 이게 있으면 다른 절(節)이다. 하나까지만 봐준다('그룹 멤버, OOO 논란' 형태) */
 const CLAUSE_BOUNDARY = new Set([',', '，', '·', '…', '→', '"', "'", '\u201c', '\u201d', '\u2018', '\u2019', '「', '」', '[', ']', '(', ')', '《', '》', '|', '/']);
 /** 이름과 악재어가 이보다 멀면 다른 얘기로 본다(글자 수) */
@@ -242,11 +254,14 @@ function wordSpans(text: string, words: readonly string[]): Array<[number, numbe
  * 예전에는 제목 어디든 악재어가 있으면 셌다. 그래서 그룹이 추모·응원하는 쪽이거나
  * 남의 사건을 다룬 기사도 그룹 악재가 됐다('BTS RM, 美 지하철 폭행 사망 사건 추모 동참').
  * 지금은 ①제목에 그룹 이름이 있고 ②이름과 악재어 사이가 18자 이내이며 ③그 사이 구두점이 1개 이하,
- * ④제3자 사건 표현이 없을 때만 센다. 실데이터 4,375건에서 184건 → 101건으로 줄고 추모 오탐은 0이 됐다.
+ * ④제3자 사건·회고·전 멤버 표현이 없을 때만 센다.
+ * 실데이터 4,375건에서 184건 → 101건(근접 규칙) → 92건(회고·전 멤버 제외)으로 줄고 추모 오탐은 0이 됐다.
  */
 function riskInTitle(title: string, names: readonly string[]): boolean {
   if (containsAny(title, RISK_CLEARED)) return false;
   if (containsAny(title, RISK_THIRD_PARTY)) return false;
+  if (containsAny(title, RISK_FORMER_MEMBER)) return false;
+  if (RISK_RETROSPECTIVE.some((pattern) => pattern.test(title))) return false;
   const riskSpans = wordSpans(title, RISK_WORDS);
   if (!riskSpans.length) return false;
   const nameSpans = wordSpans(title, names);
