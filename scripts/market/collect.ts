@@ -85,7 +85,7 @@ const SHORT_DAYS = 30;
 const LONG_DAYS = 90;
 
 /** 이 숫자를 올리면 이전 기록을 버리고 새 기준(KMI 1,000)으로 다시 시작한다. */
-const DATA_EPOCH = 20;
+const DATA_EPOCH = 21;
 
 type State = {
   version: string;
@@ -222,8 +222,10 @@ const RISK_THIRD_PARTY = ['추모', '애도', '피해자', '유족', '기부', '
 /**
  * 오래전 일을 돌아보는 제목. 지금 벌어진 악재가 아니다.
  * 2026-12-10: 씨엘의 '2NE1 해체 10년' 인터뷰 세 건으로 2NE1 조정이 상한(100점, 가격 −30%)에 닿았다.
+ * 같은 날 재집계에서 '해체 당시 심경 고백'처럼 햇수가 없는 회고가 남아 표현을 넓혔다(RISK_LOOKING_BACK).
  */
 const RISK_RETROSPECTIVE = [/\d+\s*년\s*만/, /\d+\s*년\s*전/, /\d+\s*년\s*지났/, /\d+\s*주년/, /\d+\s*년\s*앞두/];
+const RISK_LOOKING_BACK = ['당시', '회상', '돌아보', '그때', '추억', '재결합', '재결성', '시절'];
 
 /**
  * 이미 팀을 떠난 멤버 기사. 그룹의 현재 악재가 아니다.
@@ -262,6 +264,7 @@ function riskInTitle(title: string, names: readonly string[]): boolean {
   if (containsAny(title, RISK_THIRD_PARTY)) return false;
   if (containsAny(title, RISK_FORMER_MEMBER)) return false;
   if (RISK_RETROSPECTIVE.some((pattern) => pattern.test(title))) return false;
+  if (containsAny(title, RISK_LOOKING_BACK)) return false;
   const riskSpans = wordSpans(title, RISK_WORDS);
   if (!riskSpans.length) return false;
   const nameSpans = wordSpans(title, names);
