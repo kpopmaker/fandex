@@ -31,6 +31,8 @@ type Entry = {
   candidates: Candidate[];
   triedHandles: string[];
   searched: boolean;
+  /** 이미 써 본 검색어(같은 말로 또 검색하지 않는다) */
+  triedQueries?: string[];
   note?: string;
 };
 
@@ -45,6 +47,26 @@ const KEY = process.env.YOUTUBE_API_KEY ?? '';
 const PREV_DIR = process.env.PREV_DIR ?? 'yt-prev';
 const OUT_DIR = process.env.OUT_DIR ?? 'yt-out';
 const SEARCH_BUDGET = Number(process.env.SEARCH_BUDGET ?? 80);
+/**
+ * 이 팀들만 다시, 더 많은 검색어로 찾는다(쉼표로 구분).
+ * 이름이 흔한 영단어인 팀은 'englishName koreanName official' 한 번으로는
+ * 동명 채널만 걸린다 — 빅스는 구독자 115명 채널, 카라는 여행 유튜버가 잡혔다(2026-12-10).
+ */
+const FORCE_IDS = (process.env.RESOLVE_IDS ?? '')
+  .split(',')
+  .map((id) => id.trim())
+  .filter(Boolean);
+
+/** 한 팀에 쓸 검색어들. 뒤로 갈수록 좁다. */
+function searchQueries(group: Group): string[] {
+  const agency = (group as { agency?: string }).agency ?? '';
+  return [
+    `${group.englishName} ${group.koreanName} official`,
+    `${group.koreanName} 공식 채널`,
+    agency ? `${group.koreanName} ${agency}` : '',
+    `${group.koreanName} 뮤직비디오`,
+  ].filter(Boolean);
+}
 
 let units = 0;
 let searches = 0;
@@ -170,30 +192,40 @@ async function main() {
   // 2단계: 검색(남은 팀만, 구독자 많은 팀부터 끝내도록 universe 순서 유지)
   for (const group of universeFile.groups) {
     const entry = state.byId[group.id];
-    if (entry.status === 'confirmed' || entry.status === 'auto' || entry.searched) continue;
+    const forced = FORCE_IDS.includes(group.id);
+    if (!forced && (entry.status === 'confirmed' || entry.status === 'auto' || entry.searched)) continue;
     if (searches >= SEARCH_BUDGET) break;
-    try {
-      searches += 1;
-      const found = await api<SearchItem>(
-        'search',
-        { part: 'snippet', type: 'channel', q: `${group.englishName} ${group.koreanName} official`, maxResults: '5' },
-        100,
-      );
-      const ids = (found.items ?? []).map((item) => item.id?.channelId).filter((id): id is string => Boolean(id));
-      entry.searched = true;
-      if (ids.length) {
-        const details = await api<ChannelItem>('channels', { part: 'snippet,statistics', id: ids.join(',') }, 1);
-        for (const item of details.items ?? []) {
-          if (!entry.candidates.some((candidate) => candidate.channelId === item.id)) {
-            entry.candidates.push(toCandidate(item, 'search', group));
+    entry.triedQueries = entry.triedQueries ?? [];
+    // 평소에는 검색어 하나, 지정된 팀은 준비된 검색어를 다 써 본다.
+    const queries = (forced ? searchQueries(group) : searchQueries(group).slice(0, 1)).filter(
+      (query) => !entry.triedQueries!.includes(query),
+    );
+    for (const query of queries) {
+      if (searches >= SEARCH_BUDGET) break;
+      try {
+        searches += 1;
+        entry.triedQueries.push(query);
+        const found = await api<SearchItem>(
+          'search',
+          { part: 'snippet', type: 'channel', q: query, maxResults: forced ? '10' : '5' },
+          100,
+        );
+        const ids = (found.items ?? []).map((item) => item.id?.channelId).filter((id): id is string => Boolean(id));
+        entry.searched = true;
+        if (ids.length) {
+          const details = await api<ChannelItem>('channels', { part: 'snippet,statistics', id: ids.join(',') }, 1);
+          for (const item of details.items ?? []) {
+            if (!entry.candidates.some((candidate) => candidate.channelId === item.id)) {
+              entry.candidates.push(toCandidate(item, 'search', group));
+            }
           }
         }
+      } catch (error) {
+        errors.push(`${group.id} search: ${(error as Error).message}`);
+        if ((error as Error).message.includes('quotaExceeded')) break;
       }
-      decide(entry);
-    } catch (error) {
-      errors.push(`${group.id} search: ${(error as Error).message}`);
-      if ((error as Error).message.includes('quotaExceeded')) break;
     }
+    decide(entry);
   }
 
   state.updatedAt = Date.now();

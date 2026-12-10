@@ -7,6 +7,11 @@ on:
     # 할당량은 태평양 시간 자정(한국 16~17시)에 초기화된다.
     - cron: '20 8 * * *'
   workflow_dispatch:
+    inputs:
+      ids:
+        description: '이 팀들만 여러 검색어로 다시 찾기(쉼표 구분, 비우면 평소대로)'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -32,6 +37,7 @@ jobs:
         shell: bash
         env:
           YOUTUBE_API_KEY: ${{ secrets.FANDEX_SNS_FANDOM_YOUTUBE_API_KEY }}
+          RESOLVE_IDS: ${{ inputs.ids || '' }}
           PUSH_URL: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
         run: |
           set -euo pipefail
