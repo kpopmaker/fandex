@@ -12,6 +12,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import universeFile from '../../data/market/universe.json';
+import disbandedFile from '../../data/market/disbanded.json';
 import youtubeChannelsFile from '../../data/market/youtube-channels.json';
 import { createChartMatcher, decodeEntities, normalizeName, parseBugs, parseMelon } from './charts';
 import {
@@ -85,7 +86,7 @@ const SHORT_DAYS = 30;
 const LONG_DAYS = 90;
 
 /** 이 숫자를 올리면 이전 기록을 버리고 새 기준(KMI 1,000)으로 다시 시작한다. */
-const DATA_EPOCH = 21;
+const DATA_EPOCH = 22;
 
 type State = {
   version: string;
@@ -228,6 +229,24 @@ const RISK_RETROSPECTIVE = [/\d+\s*년\s*만/, /\d+\s*년\s*전/, /\d+\s*년\s*�
 const RISK_LOOKING_BACK = ['당시', '회상', '돌아보', '그때', '추억', '재결합', '재결성', '시절'];
 
 /**
+ * 해산 자체를 가리키는 말. 이미 해산한 지 오래된 팀에겐 '지금 벌어진 일'이 아니라 **상태**다.
+ * 2026-12-10 사용자 요청: 해산한 지 1년이 지난 팀은 이 말들을 악재로 세지 않는다
+ * (2NE1은 2016년 해체인데 '씨엘, 2NE1 해체에 아쉬움' 류 기사로 조정이 상한에 닿았다).
+ * 소송·논란·취소 같은 다른 악재어는 그대로 센다.
+ */
+const RISK_STATE_WORDS = ['해체', '해산', '탈퇴', '결별'];
+const DISBANDED_GRACE_DAYS = 365;
+const DISBANDED_AT: Record<string, { at: string }> = disbandedFile.groups;
+
+/** 해산한 지 1년이 지난 팀인가(그렇다면 해산 관련 단어는 악재로 세지 않는다) */
+function longDisbanded(id: string): boolean {
+  const at = DISBANDED_AT[id]?.at;
+  if (!at) return false;
+  const when = Date.parse(`${at}T00:00:00+09:00`);
+  return Number.isFinite(when) && NOW - when > DISBANDED_GRACE_DAYS * DAY_MS;
+}
+
+/**
  * 이미 팀을 떠난 멤버 기사. 그룹의 현재 악재가 아니다.
  * 2026-12-10: 'AB6IX 출신 임영민 음주운전', '빅뱅 출신 승리 마약 다큐'가 그룹 악재로 잡혔다.
  */
@@ -259,13 +278,14 @@ function wordSpans(text: string, words: readonly string[]): Array<[number, numbe
  * ④제3자 사건·회고·전 멤버 표현이 없을 때만 센다.
  * 실데이터 4,375건에서 184건 → 101건(근접 규칙) → 92건(회고·전 멤버 제외)으로 줄고 추모 오탐은 0이 됐다.
  */
-function riskInTitle(title: string, names: readonly string[]): boolean {
+function riskInTitle(title: string, names: readonly string[], skipStateWords = false): boolean {
   if (containsAny(title, RISK_CLEARED)) return false;
   if (containsAny(title, RISK_THIRD_PARTY)) return false;
   if (containsAny(title, RISK_FORMER_MEMBER)) return false;
   if (RISK_RETROSPECTIVE.some((pattern) => pattern.test(title))) return false;
   if (containsAny(title, RISK_LOOKING_BACK)) return false;
-  const riskSpans = wordSpans(title, RISK_WORDS);
+  const words = skipStateWords ? RISK_WORDS.filter((word) => !RISK_STATE_WORDS.includes(word)) : RISK_WORDS;
+  const riskSpans = wordSpans(title, words);
   if (!riskSpans.length) return false;
   const nameSpans = wordSpans(title, names);
   if (!nameSpans.length) return false;
@@ -454,7 +474,7 @@ async function collectGroupNews(
     const comeback = containsAny(entry.text, COMEBACK_WORDS);
     // 조정은 유일하게 점수를 깎는 변수라 오탐 비용이 크다. 그래서 설명문은 보지 않고 제목만,
     // 그것도 그룹 이름 가까이에 악재어가 있을 때만 센다(riskInTitle).
-    const risk = riskInTitle(entry.item.title, group.matchNames);
+    const risk = riskInTitle(entry.item.title, group.matchNames, longDisbanded(group.id));
     if (!brand && !comeback && !risk) continue;
     // 예시는 제목에 그룹명이 있는 기사만(무슨 기사가 점수를 움직였는지 보여주는 용도)
     if (entry.titleMatch) {
