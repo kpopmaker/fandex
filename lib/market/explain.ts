@@ -284,7 +284,7 @@ export function explainVariable(input: ExplainInput): VariableDetail {
           what: '부정 키워드 기사',
           examples: group.examples?.risk,
           band: SCORE_BAND.risk,
-          extra: '논란, 사과, 의혹, 소송, 탈퇴, 부상, 불참, 취소, 입대 같은 단어가 들어간 기사',
+          extra: '제목에서 그룹 이름 가까이에 논란, 사과, 의혹, 소송, 탈퇴, 불참, 취소, 입대 같은 단어가 있는 기사',
         },
       }[id];
       const total = metrics[config.key] ?? null;
@@ -304,7 +304,8 @@ export function explainVariable(input: ExplainInput): VariableDetail {
             ? [
                 `최근 30일 전체 기사 중 부정 키워드 기사의 비율을 써요. ${SCORE_BAND.riskRate[0]}%가 15점, ${SCORE_BAND.riskRate[1]}%가 88점(로그 눈금, 넘으면 더 높아요).`,
                 `건수가 아니라 비율인 이유는 기사가 많은 팀이 자동으로 불리해지지 않게 하려는 거예요. 기사가 적어 비율이 못 믿을 만할 때는 전체 평균인 ${RISK_PRIOR_RATE * 100}% 쪽으로 끌어당겨요(가상의 기사 ${RISK_PRIOR_ARTICLES}건).`,
-                '이 점수는 가격에서 빼요. 키워드로만 고르기 때문에 그룹 잘못이 아닌 기사도 섞일 수 있어요.',
+                '제목에 그룹 이름이 있고, 그 이름에서 18자 안에 부정 단어가 있을 때만 세요. 추모·피해자·예방처럼 남의 사건을 전하는 제목은 빼요(2026-12-10).',
+                '이 점수는 가격에서 빼요. 키워드로 고르기 때문에 그룹이 피해자인 기사가 섞일 수 있어요.',
               ]
             : [
                 `${config.extra}를 30일 60% + 90일 40%(30일로 환산)로 섞어 세요. ${config.band[0]}건이 15점, ${config.band[1]}건이 88점(로그 눈금, 넘으면 더 높아요).`,

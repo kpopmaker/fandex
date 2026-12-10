@@ -85,7 +85,7 @@ const SHORT_DAYS = 30;
 const LONG_DAYS = 90;
 
 /** 이 숫자를 올리면 이전 기록을 버리고 새 기준(KMI 1,000)으로 다시 시작한다. */
-const DATA_EPOCH = 18;
+const DATA_EPOCH = 19;
 
 type State = {
   version: string;
@@ -211,6 +211,56 @@ const COMEBACK_WORDS = ['컴백', '티저', '신곡', '발매', '쇼케이스', 
 const RISK_WORDS = ['논란', '사과문', '사과', '의혹', '소송', '분쟁', '탈퇴', '해체', '불화', '갈등', '고소', '고발', '혐의', '폭행', '마약', '도박', '횡령', '실형', '학폭', '열애설', '계약 해지', '계약해지', '하차', '물의', '음주', '악플', '활동 중단', '활동중단', '불참', '취소', '휴식기', '건강 문제', '입대', '루머', '표절', '조작', '사재기', '갑질', '결별'];
 /** 제목에 이 말이 있으면 부정으로 세지 않는다(혐의가 풀린 기사). */
 const RISK_CLEARED = ['무혐의', '불기소', '사실무근'];
+
+/**
+ * 제3자 사건을 말하는 제목(추모·피해자·예방 캠페인 등). 그룹은 악재의 당사자가 아니다.
+ * 2026-12-10: 뉴욕 지하철 폭행 사망 사건에 에스파 닝닝·BTS RM이 추모 글을 올리자
+ * '폭행·혐오·논란'이 잡혀 에스파 조정이 44.9 → 76.0점(가격 약 −10%)으로 올랐다.
+ */
+const RISK_THIRD_PARTY = ['추모', '애도', '피해자', '유족', '기부', '위로', '동참', '혐오', '고인', '빈소', '조문', '예방'];
+
+/** 이름과 악재어 사이에 이게 있으면 다른 절(節)이다. 하나까지만 봐준다('그룹 멤버, OOO 논란' 형태) */
+const CLAUSE_BOUNDARY = new Set([',', '，', '·', '…', '→', '"', "'", '\u201c', '\u201d', '\u2018', '\u2019', '「', '」', '[', ']', '(', ')', '《', '》', '|', '/']);
+/** 이름과 악재어가 이보다 멀면 다른 얘기로 본다(글자 수) */
+const RISK_NEAR_CHARS = 18;
+const RISK_MAX_BOUNDARIES = 1;
+
+function wordSpans(text: string, words: readonly string[]): Array<[number, number]> {
+  const spans: Array<[number, number]> = [];
+  for (const word of words) {
+    let from = text.indexOf(word);
+    while (from >= 0) {
+      spans.push([from, from + word.length]);
+      from = text.indexOf(word, from + 1);
+    }
+  }
+  return spans;
+}
+
+/**
+ * 악재 기사로 셀지 — 제목에서 **그룹 이름 가까이에** 악재어가 있을 때만 센다(2026-12-10 사용자 요청).
+ * 예전에는 제목 어디든 악재어가 있으면 셌다. 그래서 그룹이 추모·응원하는 쪽이거나
+ * 남의 사건을 다룬 기사도 그룹 악재가 됐다('BTS RM, 美 지하철 폭행 사망 사건 추모 동참').
+ * 지금은 ①제목에 그룹 이름이 있고 ②이름과 악재어 사이가 18자 이내이며 ③그 사이 구두점이 1개 이하,
+ * ④제3자 사건 표현이 없을 때만 센다. 실데이터 4,375건에서 184건 → 101건으로 줄고 추모 오탐은 0이 됐다.
+ */
+function riskInTitle(title: string, names: readonly string[]): boolean {
+  if (containsAny(title, RISK_CLEARED)) return false;
+  if (containsAny(title, RISK_THIRD_PARTY)) return false;
+  const riskSpans = wordSpans(title, RISK_WORDS);
+  if (!riskSpans.length) return false;
+  const nameSpans = wordSpans(title, names);
+  if (!nameSpans.length) return false;
+  for (const [riskStart, riskEnd] of riskSpans) {
+    for (const [nameStart, nameEnd] of nameSpans) {
+      const gap = nameStart <= riskStart ? title.slice(nameEnd, riskStart) : title.slice(riskEnd, nameStart);
+      if (gap.length > RISK_NEAR_CHARS) continue;
+      const boundaries = [...gap].filter((character) => CLAUSE_BOUNDARY.has(character)).length;
+      if (boundaries <= RISK_MAX_BOUNDARIES) return true;
+    }
+  }
+  return false;
+}
 
 /** 기사에 처음 걸린 키워드(더보기에서 '왜 잡혔는지' 보여주는 용도) */
 function firstWord(text: string, words: readonly string[]): string | undefined {
@@ -384,10 +434,9 @@ async function collectGroupNews(
   for (const entry of relevant) {
     const brand = containsAny(entry.text, BRAND_WORDS);
     const comeback = containsAny(entry.text, COMEBACK_WORDS);
-    // 조정은 유일하게 점수를 깎는 변수라 오탐 비용이 크다. 그래서 설명문은 보지 않고 제목만 본다.
-    // 2026-11-29: 설명문까지 보면 'JYP 3분기 영업익 18% 증가' 같은 호재 기사가 본문의 '입대' 때문에 부정으로 잡혔다.
-    const risk =
-      containsAny(entry.item.title, RISK_WORDS) && !containsAny(entry.item.title, RISK_CLEARED);
+    // 조정은 유일하게 점수를 깎는 변수라 오탐 비용이 크다. 그래서 설명문은 보지 않고 제목만,
+    // 그것도 그룹 이름 가까이에 악재어가 있을 때만 센다(riskInTitle).
+    const risk = riskInTitle(entry.item.title, group.matchNames);
     if (!brand && !comeback && !risk) continue;
     // 예시는 제목에 그룹명이 있는 기사만(무슨 기사가 점수를 움직였는지 보여주는 용도)
     if (entry.titleMatch) {

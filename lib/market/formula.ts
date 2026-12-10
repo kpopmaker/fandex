@@ -62,8 +62,8 @@ export const SCORE_BAND = {
   comeback: [3, 600],
   /** 부정 키워드 기사 수(30일 환산). 2026-11-21부터 조정 신호는 riskRate를 쓴다 */
   risk: [1, 60],
-  /** 전체 기사 중 부정 기사 비율(%) */
-  riskRate: [1, 20],
+  /** 전체 기사 중 부정 기사 비율(%). 2026-12-10 규칙을 좁히면서 기준점도 새 분포로 다시 잡았다 */
+  riskRate: [0.6, 4],
   /** 멜론 TOP100 점수 합(1위 100점 … 100위 1점) */
   chartPoints: [5, 900],
   /** 유튜브 공식 채널 누적 조회 */
@@ -162,9 +162,20 @@ export function newsScore(
   return base * (1 + NEWS_ACTIVITY_GAIN * activity + NEWS_BRAND_GAIN * brand);
 }
 
-/** 기사가 적은 그룹을 전체 평균 쪽으로 끌어당기는 보정(평균이 2%인 가상의 기사 30건) */
-export const RISK_PRIOR_RATE = 0.02;
+/**
+ * 기사가 적은 그룹을 전체 평균 쪽으로 끌어당기는 보정(가상의 기사 30건).
+ * 2026-12-10 조정 규칙을 좁히면서 전체 평균이 2% → 1.1%로 내려가 함께 낮췄다 —
+ * 평균을 그대로 두면 악재가 하나도 없는 그룹까지 보정값만으로 벌점을 받는다.
+ */
+export const RISK_PRIOR_RATE = 0.011;
 export const RISK_PRIOR_ARTICLES = 30;
+
+/**
+ * 조정 점수 상한. 양수 변수는 2026-11-08에 100점 상한을 없앴지만,
+ * 조정은 **빼는** 점수라 꼬리가 길면 기사 몇 건으로 가격이 반 토막 난다
+ * (기준점을 좁히자 추정 최대가 227점 = −56%였다). 100점이면 최대 −30%다.
+ */
+export const RISK_CAP = 100;
 
 /** 전체 기사 중 부정 기사 비율(0~1) */
 export function riskRate(riskMonth: number, newsMonth: number): number {
@@ -179,7 +190,7 @@ export function riskRate(riskMonth: number, newsMonth: number): number {
  */
 export function riskScore(riskMonth: number, newsMonth: number): number {
   const [low, high] = SCORE_BAND.riskRate;
-  return band(riskRate(riskMonth, newsMonth) * 100, low, high);
+  return Math.min(RISK_CAP, band(riskRate(riskMonth, newsMonth) * 100, low, high));
 }
 
 /** 브랜드·활동·조정: 30일과 90일을 섞은 기사 수 */
@@ -247,9 +258,10 @@ export function withMinimum(raw: RawScores): RawScores {
  * 중위 그룹이 50점(가격 100)에 오도록 맞추는 상수. 한 번 정해 박아 두고 매일 다시 계산하지 않는다.
  * 2026-11-22 음반을 넣은 188팀 분포에서 보정 전 중위가 32.4점이었다(양수 계수 합 5.5 기준).
  * 2026-12-09 Last.fm을 빼고 다시 재니 보정 전 중위가 33.2점이어서 16.8로 내렸다.
+ * 2026-12-10 조정 규칙을 좁힌 뒤 추정 분포에서 34.6점이어서 15.4로 내렸다(재집계 후 실측으로 확인).
  * 변수를 더하거나 계수를 바꾸면 다시 잡아야 한다.
  */
-export const SCORE_CALIBRATION = 16.8;
+export const SCORE_CALIBRATION = 15.4;
 
 /** 그 그룹에 기록이 있는 양수 변수들의 계수 합(종합 점수의 분모) */
 export function positiveWeight(raw: RawScores): number {
