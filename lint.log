@@ -1,0 +1,9 @@
+
+/home/runner/work/fandex/fandex/lib/market/chartStory.ts
+  81:17  warning  '_time' is assigned a value but never used  @typescript-eslint/no-unused-vars
+
+/home/runner/work/fandex/fandex/scripts/market/collect.ts
+  17:46  warning  'normalizeName' is defined but never used  @typescript-eslint/no-unused-vars
+
+✖ 2 problems (0 errors, 2 warnings)
+
