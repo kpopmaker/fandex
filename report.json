@@ -1,0 +1,18 @@
+{
+ "runAt": 1797069972468,
+ "source": "써클차트 주간 앨범 차트(신규 진입 첫 주 판매량, 버전 합산)",
+ "todo": 1,
+ "fetched": 0,
+ "empty": 1,
+ "failures": 0,
+ "remaining": 0,
+ "weekListSize": 164,
+ "from": "2023-10-22",
+ "to": "2026-11-29",
+ "weekCount": 163,
+ "groupsWithRelease": 166,
+ "groupsTotal": 188,
+ "artists": 729,
+ "albums": 2329,
+ "failedTotal": 0
+}
