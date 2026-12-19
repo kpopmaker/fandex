@@ -1,0 +1,621 @@
+{
+ "runAt": 1797691525925,
+ "slotTime": 1797691500000,
+ "sources": {
+  "melon": {
+   "status": "cached",
+   "at": 1797689840955
+  },
+  "youtube": {
+   "status": "cached",
+   "detail": "2026-12-19"
+  },
+  "circle": {
+   "status": "ok",
+   "detail": "166팀 / 164주 (2023-10-22~2026-12-06)",
+   "staleDays": 7
+  },
+  "naver": {
+   "status": "ok",
+   "at": 1797691525925,
+   "calls": 190,
+   "pages": 190,
+   "fetched": 18801,
+   "failures": [],
+   "failureCount": 0,
+   "deepFetched": [],
+   "diagnostics": {
+    "itzy": {
+     "queries": [
+      "있지 ITZY"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 12,
+     "contextMiss": 16,
+     "lineupSkipped": 8,
+     "coverageDays": 6.7
+    },
+    "izna": {
+     "queries": [
+      "이즈나 izna"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 0,
+     "contextMiss": 9,
+     "lineupSkipped": 20,
+     "coverageDays": 19.5
+    },
+    "treasure": {
+     "queries": [
+      "트레저 TREASURE"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 33,
+     "contextMiss": 8,
+     "lineupSkipped": 25,
+     "coverageDays": 32.3
+    },
+    "exo": {
+     "queries": [
+      "엑소 EXO"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 11,
+     "contextMiss": 7,
+     "lineupSkipped": 30,
+     "coverageDays": 9.7
+    },
+    "day6": {
+     "queries": [
+      "데이식스 DAY6"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 0,
+     "contextMiss": 18,
+     "lineupSkipped": 26,
+     "coverageDays": 10.5
+    },
+    "winner": {
+     "queries": [
+      "위너 WINNER"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 0,
+     "contextMiss": 83,
+     "lineupSkipped": 3,
+     "coverageDays": 18.3
+    },
+    "billlie": {
+     "queries": [
+      "빌리 Billlie"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 17,
+     "contextMiss": 7,
+     "lineupSkipped": 5,
+     "coverageDays": 39.3
+    },
+    "apink": {
+     "queries": [
+      "에이핑크 Apink"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 0,
+     "contextMiss": 4,
+     "lineupSkipped": 22,
+     "coverageDays": 107.4
+    },
+    "onf": {
+     "queries": [
+      "온앤오프 ONF"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 0,
+     "contextMiss": 7,
+     "lineupSkipped": 10,
+     "coverageDays": 50.5
+    },
+    "unis": {
+     "queries": [
+      "유니스 UNIS"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 0,
+     "contextMiss": 3,
+     "lineupSkipped": 7,
+     "coverageDays": 99.3
+    },
+    "epex": {
+     "queries": [
+      "이펙스 EPEX"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 0,
+     "contextMiss": 4,
+     "lineupSkipped": 0,
+     "coverageDays": 152.7
+    },
+    "tempest": {
+     "queries": [
+      "템페스트 TEMPEST"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 18,
+     "contextMiss": 10,
+     "lineupSkipped": 4,
+     "coverageDays": 112.3
+    },
+    "kiiikiii": {
+     "queries": [
+      "키키 KiiiKiii"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 0,
+     "contextMiss": 13,
+     "lineupSkipped": 32,
+     "coverageDays": 9.4
+    },
+    "buzz": {
+     "queries": [
+      "버즈 Buzz"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 0,
+     "contextMiss": 64,
+     "lineupSkipped": 0,
+     "coverageDays": 184.6
+    },
+    "seeya": {
+     "queries": [
+      "씨야 SeeYa"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 1,
+     "contextMiss": 6,
+     "lineupSkipped": 6,
+     "coverageDays": 195.7
+    },
+    "davichi": {
+     "queries": [
+      "다비치 Davichi"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 0,
+     "contextMiss": 8,
+     "lineupSkipped": 3,
+     "coverageDays": 417.5
+    },
+    "aen": {
+     "queries": [
+      "에이엔 AEN"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 20,
+     "contextMiss": 15,
+     "lineupSkipped": 13,
+     "coverageDays": 35.1
+    },
+    "idid": {
+     "queries": [
+      "아이딧 IDID"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 1,
+     "contextMiss": 47,
+     "lineupSkipped": 26,
+     "coverageDays": 13.1
+    },
+    "ikon": {
+     "queries": [
+      "아이콘 iKON"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 0,
+     "contextMiss": 3,
+     "lineupSkipped": 6,
+     "coverageDays": 136.6
+    },
+    "highlight": {
+     "queries": [
+      "하이라이트 HIGHLIGHT"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 0,
+     "contextMiss": 51,
+     "lineupSkipped": 5,
+     "coverageDays": 52.6
+    },
+    "ahof": {
+     "queries": [
+      "아홉 AHOF"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 2,
+     "contextMiss": 2,
+     "lineupSkipped": 19,
+     "coverageDays": 89.2
+    },
+    "touched": {
+     "queries": [
+      "터치드 TOUCHED"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 0,
+     "contextMiss": 1,
+     "lineupSkipped": 4,
+     "coverageDays": 65.4
+    },
+    "and2ble": {
+     "queries": [
+      "앤더블 AND2BLE"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 5,
+     "contextMiss": 23,
+     "lineupSkipped": 20,
+     "coverageDays": 11.6
+    },
+    "lucy": {
+     "queries": [
+      "루시 LUCY"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 0,
+     "contextMiss": 36,
+     "lineupSkipped": 6,
+     "coverageDays": 36.4
+    },
+    "unchild": {
+     "queries": [
+      "언차일드 UNCHILD"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 0,
+     "contextMiss": 1,
+     "lineupSkipped": 33,
+     "coverageDays": 24
+    },
+    "onewe": {
+     "queries": [
+      "원위 ONEWE"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 0,
+     "contextMiss": 4,
+     "lineupSkipped": 18,
+     "coverageDays": 65.4
+    },
+    "astro": {
+     "queries": [
+      "아스트로 ASTRO"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 1,
+     "contextMiss": 55,
+     "lineupSkipped": 1,
+     "coverageDays": 185.8
+    },
+    "pentagon": {
+     "queries": [
+      "펜타곤 PENTAGON"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 0,
+     "contextMiss": 12,
+     "lineupSkipped": 4,
+     "coverageDays": 100.6
+    },
+    "kara": {
+     "queries": [
+      "카라 KARA"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 0,
+     "contextMiss": 19,
+     "lineupSkipped": 4,
+     "coverageDays": 105.2
+    },
+    "kard": {
+     "queries": [
+      "카드 KARD"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 21,
+     "contextMiss": 10,
+     "lineupSkipped": 21,
+     "coverageDays": 136.2
+    },
+    "csr": {
+     "queries": [
+      "첫사랑 CSR"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 79,
+     "contextMiss": 1,
+     "lineupSkipped": 1,
+     "coverageDays": 255.2
+    },
+    "xlov": {
+     "queries": [
+      "엑스러브 XLOV"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 0,
+     "contextMiss": 1,
+     "lineupSkipped": 14,
+     "coverageDays": 34.7
+    },
+    "secret": {
+     "queries": [
+      "시크릿 SECRET"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 0,
+     "contextMiss": 36,
+     "lineupSkipped": 0,
+     "coverageDays": 36.6
+    },
+    "naze": {
+     "queries": [
+      "네이즈 NAZE"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 10,
+     "contextMiss": 7,
+     "lineupSkipped": 24,
+     "coverageDays": 180.5
+    },
+    "newbeat": {
+     "queries": [
+      "뉴비트 NEWBEAT"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 33,
+     "contextMiss": 16,
+     "lineupSkipped": 5,
+     "coverageDays": 147.1
+    },
+    "evnne": {
+     "queries": [
+      "이븐 EVNNE"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 41,
+     "contextMiss": 3,
+     "lineupSkipped": 5,
+     "coverageDays": 45.2
+    },
+    "vixx": {
+     "queries": [
+      "빅스 VIXX"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 1,
+     "contextMiss": 2,
+     "lineupSkipped": 5,
+     "coverageDays": 159.4
+    },
+    "madein": {
+     "queries": [
+      "메이딘 MADEIN"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 9,
+     "contextMiss": 0,
+     "lineupSkipped": 5,
+     "coverageDays": 145.6
+    },
+    "waker": {
+     "queries": [
+      "웨이커 WAKER"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 0,
+     "contextMiss": 11,
+     "lineupSkipped": 23,
+     "coverageDays": 342.4
+    },
+    "dxmon": {
+     "queries": [
+      "다이몬 DXMON"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 55,
+     "contextMiss": 1,
+     "lineupSkipped": 1,
+     "coverageDays": 748
+    },
+    "classy": {
+     "queries": [
+      "클라씨 CLASS:y"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 9,
+     "contextMiss": 2,
+     "lineupSkipped": 5,
+     "coverageDays": 578.6
+    },
+    "pow": {
+     "queries": [
+      "파우 POW"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 5,
+     "contextMiss": 18,
+     "lineupSkipped": 2,
+     "coverageDays": 104.3
+    },
+    "whib": {
+     "queries": [
+      "휘브 WHIB"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 38,
+     "contextMiss": 3,
+     "lineupSkipped": 13,
+     "coverageDays": 129.2
+    },
+    "aimers": {
+     "queries": [
+      "에이머스 AIMERS"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 4,
+     "contextMiss": 79,
+     "lineupSkipped": 9,
+     "coverageDays": 207.5
+    },
+    "trendz": {
+     "queries": [
+      "트렌드지 TRENDZ"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 63,
+     "contextMiss": 4,
+     "lineupSkipped": 7,
+     "coverageDays": 150.2
+    },
+    "tiot": {
+     "queries": [
+      "티아이오티 TIOT"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 52,
+     "contextMiss": 2,
+     "lineupSkipped": 5,
+     "coverageDays": 73.3
+    },
+    "blitzers": {
+     "queries": [
+      "블리처스 BLITZERS"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 48,
+     "contextMiss": 0,
+     "lineupSkipped": 22,
+     "coverageDays": 890.4
+    },
+    "justb": {
+     "queries": [
+      "저스트비 JUST B",
+      "JUST B"
+     ],
+     "fetched": 200,
+     "nameHits": 97,
+     "photoSkipped": 88,
+     "contextMiss": 0,
+     "lineupSkipped": 6,
+     "coverageDays": 46.2
+    },
+    "wei": {
+     "queries": [
+      "위아이 WEi"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 0,
+     "contextMiss": 1,
+     "lineupSkipped": 6,
+     "coverageDays": 115.2
+    },
+    "ntx": {
+     "queries": [
+      "엔티엑스 NTX"
+     ],
+     "fetched": 100,
+     "nameHits": 100,
+     "photoSkipped": 1,
+     "contextMiss": 1,
+     "lineupSkipped": 3,
+     "coverageDays": 627.2
+    },
+    "ninei": {
+     "queries": [
+      "나인아이 NINE.i"
+     ],
+     "fetched": 100,
+     "nameHits": 60,
+     "photoSkipped": 2,
+     "contextMiss": 0,
+     "lineupSkipped": 0,
+     "coverageDays": 554.4
+    }
+   }
+  }
+ },
+ "notes": [],
+ "summary": {
+  "groups": 188,
+  "kmi": 986.15,
+  "historyRecent": 196,
+  "historyHourly": 202,
+  "historyDaily": 99,
+  "groupsWithNews": 70,
+  "groupsOnChart": 26,
+  "groupsWithSubscribers": 182,
+  "topNews": [
+   "rescene:80",
+   "bts:72",
+   "ive:33",
+   "ateez:30",
+   "girlsgeneration:22",
+   "btob:22",
+   "blackpink:21",
+   "twice:21",
+   "tws:20",
+   "tvxq:19",
+   "boynextdoor:18",
+   "melomance:18",
+   "a2olite:18",
+   "monstax:14",
+   "bigbang:14"
+  ]
+ }
+}
