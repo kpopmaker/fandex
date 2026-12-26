@@ -1,0 +1,51 @@
+{
+ "runAt": 1798293621956,
+ "slotTime": 1798293600000,
+ "sources": {
+  "naver": {
+   "status": "cached",
+   "at": 1798292721857
+  },
+  "melon": {
+   "status": "cached",
+   "at": 1798291038264
+  },
+  "youtube": {
+   "status": "cached",
+   "detail": "2026-12-26"
+  },
+  "circle": {
+   "status": "ok",
+   "detail": "167팀 / 165주 (2023-10-22~2026-12-13)",
+   "staleDays": 7
+  }
+ },
+ "notes": [],
+ "summary": {
+  "groups": 188,
+  "kmi": 957,
+  "historyRecent": 196,
+  "historyHourly": 370,
+  "historyDaily": 106,
+  "groupsWithNews": 72,
+  "groupsOnChart": 27,
+  "groupsWithSubscribers": 182,
+  "topNews": [
+   "blackpink:67",
+   "rescene:59",
+   "twice:57",
+   "bts:35",
+   "cravity:34",
+   "ateez:29",
+   "girlsgeneration:28",
+   "atheart:25",
+   "ive:24",
+   "melomance:23",
+   "straykids:19",
+   "ohmygirl:19",
+   "wjsn:19",
+   "tws:17",
+   "tvxq:15"
+  ]
+ }
+}
